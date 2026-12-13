@@ -174,7 +174,7 @@ séquence (0, −, + ; −, 0, + ; +, 0, −).
 | Créer une pile sur des photos déjà au catalogue | non (seulement à l'import, d'après les retours de développeurs sur le forum Adobe) |
 | Lancer ou paramétrer une fusion HDR | non |
 | Modifier vitesse, compensation ou heure dans le catalogue | non ; ces champs viennent du fichier |
-| Déclencher « Lire les métadonnées à partir du fichier » | non vérifié |
+| Déclencher l'enregistrement et la relecture des métadonnées | probablement, par deux méthodes non documentées ; à vérifier en version 16 |
 
 Ces limites viennent de témoignages du forum Adobe, pas d'une lecture de la référence du SDK
 pour la version 16. À confirmer dans la référence avant de bâtir dessus.
@@ -203,8 +203,14 @@ Essai du 2026-12-13 sur des copies (détail dans l'issue #32) :
 - À l'enregistrement, Lightroom réécrit dans le fichier la date du catalogue, mais laisse la
   vitesse et la compensation. La correction de date doit donc venir après l'enregistrement.
 
-Reste à constater : la survie des réglages de développement et de l'historique à la relecture,
-et la possibilité pour un plugin de déclencher lui-même l'enregistrement et la relecture.
+- Les réglages de développement (un passage en noir et blanc) et l'historique survivent à la
+  relecture.
+
+Déclenchement par le plugin : d'après des retours de développeurs (2013 à 2015), `LrPhoto` offre
+deux méthodes non documentées, `photo:saveMetadata()` et `photo:readMetadata()`, utilisées par
+des plugins publiés. `saveMetadata` rend la main avant la fin de l'écriture, il faut donc
+attendre avant de lancer ExifTool. `readMetadata` affiche une boîte de confirmation que
+l'utilisateur peut désactiver. Leur présence dans Lightroom Classic 16 reste à vérifier.
 
 ### Aide à l'empilement
 
