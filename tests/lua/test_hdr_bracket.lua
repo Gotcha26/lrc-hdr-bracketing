@@ -220,5 +220,47 @@ check("no canon fields", centreField(decide(stripCanon(B)), "originalName"), "78
 -- fallback anchor when original names are unavailable
 check("no names", centreField(decide(stripNames(A)), "time"), 37.84)
 
+-- Findings of the branch review ---------------------------------------------
+
+-- A deleted frame must never be "fixed" from a smaller sub-sequence, Canon fields or not.
+check("deleted frame, no canon fields (-,0,+)", decide(stripCanon(without(B, 5))).status, "skipped")
+check("deleted frame, no canon fields (+,0,-)", decide(stripCanon(without(C, 3))).status, "skipped")
+check("deleted frame, no canon fields (0,-,+)", decide(stripCanon(without(A, 5))).status, "skipped")
+
+-- Long exposures with in-camera noise reduction: the pause after a frame is as long as the frame.
+local longExposure = stripCanon(sequence({
+    aperture = 11, iso = 100, firstNumber = 9000,
+    times = { 0, 2, 5, 10, 19, 36, 69 },
+    shutters = { 0.5, 1, 2, 4, 8, 16, 32 },
+    biases = { -3, -2, -1, 0, 1, 2, 3 },
+    dng = { preservedName = "783_9000.CR2", shutter = 0.5, bias = -3, time = 69 },
+}))
+check("long exposure with noise reduction", centreField(decide(longExposure), "shutter"), 4)
+
+-- Two identical sequences shot back to back, for the two "centre in the middle" orders.
+check("back_to_back -,0,+ first",
+    centreField(decide(concat(B, shifted(B, 3.0, "784_"))), "originalName"), "783_8313.CR2")
+check("back_to_back -,0,+ second",
+    centreField(decide(concatDng(shifted(B, 3.0, "784_"), B)), "originalName"), "784_8313.CR2")
+check("back_to_back +,0,- first",
+    centreField(decide(concat(C, shifted(C, 3.0, "784_"))), "originalName"), "783_8320.CR2")
+check("back_to_back +,0,- second",
+    centreField(decide(concatDng(shifted(C, 3.0, "784_"), C)), "originalName"), "784_8320.CR2")
+
+-- Without the camera frame count, back-to-back sequences cannot be told apart: leave untouched.
+check("back_to_back without canon fields",
+    decide(stripCanon(concat(B, shifted(B, 3.0, "784_")))).status, "skipped")
+
+-- Running again on a corrected DNG, when original names are unavailable.
+local correctedB = { shutter = 0.02, bias = 0, time = 55.40 }
+check("rerun without names", decide(stripNames(withDng(B, correctedB))).status, "already_correct")
+check("rerun without names nor canon fields",
+    decide(stripCanon(stripNames(withDng(B, correctedB)))).status, "already_correct")
+check("rerun without names, date still wrong",
+    centreField(decide(stripNames(withDng(B, { shutter = 0.02, bias = 0 }))), "time"), 55.40)
+
+-- A centre frame without exposure compensation must not be compared blindly.
+check("centre without bias", decide(withFrame(stripCanon(B), 4, { bias = false })).status, "skipped")
+
 print(string.format("%d/%d passed", total - failures, total))
 if failures > 0 then os.exit(1) end

@@ -68,5 +68,9 @@ check("no date when fixDate is false", w2:find("DateTimeOriginal", 1, true), nil
 check("refuses a non-DNG target", (pcall(ExifTool.buildWriteArgs, "C:\\p\\a.CR2", "C:\\p\\b.CR2", true)), false)
 check("accepts upper-case extension", (pcall(ExifTool.buildWriteArgs, "C:\\p\\a.CR2", "C:\\p\\b.DNG", true)), true)
 
+-- The Windows download is named "exiftool(-k).exe": it waits for a key press and would hang Lightroom.
+check("blocking build", ExifTool.isBlockingBuild("C:\\Tools\\exiftool(-k).exe"), true)
+check("regular build", ExifTool.isBlockingBuild("C:\\Tools\\exiftool.exe"), false)
+
 print(string.format("%d/%d passed", total - failures, total))
 if failures > 0 then os.exit(1) end

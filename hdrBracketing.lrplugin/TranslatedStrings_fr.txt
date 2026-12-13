@@ -25,3 +25,4 @@
 "$$$/HdrBracketing/Message/NoExifTool=ExifTool est introuvable. Installez-le, ou indiquez son chemin dans le Gestionnaire de modules externes (réglages de HDR Bracketing)."
 "$$$/HdrBracketing/Message/NoMethods=Cette version de Lightroom ne permet pas à un module d'enregistrer ni de relire les métadonnées : rien n'a été modifié. Sans ces deux étapes, la correction provoquerait un conflit de métadonnées."
 "$$$/HdrBracketing/Message/ReadHint=Lightroom va demander de confirmer la lecture des métadonnées pour chaque fichier corrigé. Cochez sa case « Ne plus afficher » pour éviter une confirmation par photo."
+"$$$/HdrBracketing/Reason/SaveNotConfirmed=Lightroom n'a pas enregistré les métadonnées dans le fichier à temps"

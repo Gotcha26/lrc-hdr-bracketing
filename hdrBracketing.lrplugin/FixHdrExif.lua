@@ -28,7 +28,7 @@ local Bracket = require "Bracket"
 local ExifTool = require "ExifTool"
 
 local CANDIDATE_WINDOW_SECONDS = 120 -- source frames are searched around the DNG capture time
-local SAVE_START_TIMEOUT = 6         -- seconds to wait for Lightroom to start writing the file
+local SAVE_START_TIMEOUT = 15        -- seconds to wait for Lightroom to start writing the file
 local SAVE_STABLE_SECONDS = 1        -- the file must stay unchanged this long to be "written"
 local POLL_SECONDS = 0.25
 
@@ -41,6 +41,7 @@ local function reasonText(reason, detail)
         shot_count_mismatch = LOC "$$$/HdrBracketing/Reason/ShotCount=incomplete sequence (frame count differs from the camera setting)",
         aeb_mismatch = LOC "$$$/HdrBracketing/Reason/Aeb=the median frame is not the centre frame according to the camera",
         darkest_mismatch = LOC "$$$/HdrBracketing/Reason/Darkest=the DNG EXIF does not match this sequence",
+        save_not_confirmed = LOC "$$$/HdrBracketing/Reason/SaveNotConfirmed=Lightroom did not save the metadata to the file in time",
     }
     if reason == "error" then
         return LOC("$$$/HdrBracketing/Reason/Error=ExifTool failed: ^1", detail or "")
@@ -54,7 +55,9 @@ local function modificationDate(path)
 end
 
 -- saveMetadata returns before the file is written: wait until the file has changed and
--- then stayed unchanged for a moment. Lightroom may also have nothing to write.
+-- then stayed unchanged for a moment. Returns false when the file never changed: the save
+-- cannot be told apart from one that has not started yet, and reading the file back then
+-- would replace newer develop settings of the catalog with older ones from the file.
 local function waitForSave(path, before)
     local waited, changed = 0, false
     while waited < SAVE_START_TIMEOUT do
@@ -66,7 +69,7 @@ local function waitForSave(path, before)
         waited = waited + POLL_SECONDS
     end
     if not changed then
-        return
+        return false
     end
     local last, stable = modificationDate(path), 0
     while stable < SAVE_STABLE_SECONDS do
@@ -78,6 +81,7 @@ local function waitForSave(path, before)
             last, stable = now, 0
         end
     end
+    return true
 end
 
 local function hasMethod(photo, name)
@@ -88,13 +92,15 @@ end
 -- Unique DNG files of the selection (virtual copies share their master's file).
 local function selectedDngs(catalog)
     local photos = catalog:getTargetPhotos()
-    local meta = catalog:batchGetRawMetadata(photos, { "path", "fileFormat" })
+    local meta = catalog:batchGetRawMetadata(photos, { "path", "fileFormat", "isVirtualCopy", "masterPhoto" })
     local seen, dngs = {}, {}
     for _, photo in ipairs(photos) do
         local m = meta[photo]
         if m and m.fileFormat == "DNG" and m.path and not seen[m.path] then
+            -- Metadata is saved to and read from the file by the master photo, not by a copy.
+            local master = (m.isVirtualCopy and m.masterPhoto) or photo
             seen[m.path] = true
-            dngs[#dngs + 1] = { photo = photo, path = m.path }
+            dngs[#dngs + 1] = { photo = master, path = m.path }
         end
     end
     return dngs
@@ -188,7 +194,9 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     if not saved then
         return "error", "error", tostring(saveError)
     end
-    waitForSave(dng.path, before)
+    if not waitForSave(dng.path, before) then
+        return "skipped", "save_not_confirmed"
+    end
 
     -- 2. ExifTool copies the centre frame values into the DNG.
     local exitCode, writeOutput = ExifTool.run(exe, ExifTool.buildWriteArgs(centre.path, dng.path, fixDate))

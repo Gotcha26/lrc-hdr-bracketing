@@ -154,10 +154,17 @@ function ExifTool.run(exePath, lines)
     return exitCode, output
 end
 
+-- The Windows download is named "exiftool(-k).exe": that name makes ExifTool wait for a key
+-- press before exiting, which would hang the task forever.
+function ExifTool.isBlockingBuild(path)
+    return tostring(path):lower():find("(-k)", 1, true) ~= nil
+end
+
 -- Returns a usable ExifTool path: the configured one, else one found on the system, else nil.
 -- Must be called from an async task.
 function ExifTool.locate(prefPath)
-    if prefPath and prefPath ~= "" and LrFileUtils.exists(prefPath) == "file" then
+    if prefPath and prefPath ~= "" and not ExifTool.isBlockingBuild(prefPath)
+        and LrFileUtils.exists(prefPath) == "file" then
         return prefPath
     end
     local candidates = { "exiftool" }
