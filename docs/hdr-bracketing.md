@@ -192,9 +192,19 @@ pour la version 16. À confirmer dans la référence avant de bâtir dessus.
    `XMP-xmp:CreateDate`). La liste exacte reste à arrêter.
 5. Faire relire les métadonnées par Lightroom.
 
-Risque connu : sur un DNG déjà développé, la relecture des métadonnées peut remplacer les
-réglages du catalogue par ceux enregistrés dans le fichier. Un essai jetable sur une copie doit
-précéder toute conception.
+Essai du 2026-12-13 sur des copies (détail dans l'issue #32) :
+
+- Un DNG corrigé avant import est lu correctement : vitesse, compensation et heure de la vue
+  centrée s'affichent.
+- Un DNG déjà au catalogue avec des réglages non enregistrés, puis corrigé sur le disque, passe
+  en « Conflit détecté ». Lightroom ne relit rien de lui-même.
+- L'ordre qui fonctionne : **enregistrer les métadonnées dans le fichier, corriger avec ExifTool,
+  relire les métadonnées**. Le catalogue affiche alors les valeurs corrigées, date comprise.
+- À l'enregistrement, Lightroom réécrit dans le fichier la date du catalogue, mais laisse la
+  vitesse et la compensation. La correction de date doit donc venir après l'enregistrement.
+
+Reste à constater : la survie des réglages de développement et de l'historique à la relecture,
+et la possibilité pour un plugin de déclencher lui-même l'enregistrement et la relecture.
 
 ### Aide à l'empilement
 
