@@ -211,6 +211,116 @@ function Bracket.centre(group)
     return (medianOf(group, 1, #group))
 end
 
+local function knownShotCount(frame)
+    local n = frame.aebShotCount
+    return n and n % 2 == 1 and n >= MIN_FRAMES and n <= MAX_FRAMES and n or nil
+end
+
+-- A window is a trustworthy sequence when its frames agree with what the camera recorded.
+local function agreesWithCamera(frames, first, last)
+    for i = first, last do
+        local count = frames[i].aebShotCount
+        if count and count ~= last - first + 1 then
+            return false
+        end
+    end
+    local centre = medianOf(frames, first, last)
+    return not (centre.aebValue and math.abs(centre.aebValue) > 0.01)
+end
+
+-- Cuts a set of frames (a whole folder, in any order) into bracket sequences.
+-- Returns sequences, leftOver: each sequence is { frames = <shooting order>, centre = frame },
+-- leftOver counts the auto-bracket frames that could not be put in a trustworthy sequence.
+-- Frames that are not auto-bracket shots are simply ignored.
+function Bracket.findSequences(frames)
+    local sorted = sortedByTime(frames)
+    local sequences, leftOver = {}, 0
+    local n, i = #sorted, 1
+
+    local function keep(first, last)
+        local group = {}
+        for k = first, last do group[#group + 1] = sorted[k] end
+        sequences[#sequences + 1] = { frames = group, centre = Bracket.centre(group) }
+    end
+
+    while i <= n do
+        local f = sorted[i]
+        if not (f.autoBracket and f.shutter and f.time) then
+            i = i + 1
+        else
+            local size = knownShotCount(f)
+            if size then
+                -- The camera gives the sequence length: take exactly that many frames from here.
+                local last = i + size - 1
+                if last <= n and validWindow(sorted, i, last, i, nil) and agreesWithCamera(sorted, i, last) then
+                    keep(i, last)
+                    i = last + 1
+                else
+                    leftOver = leftOver + 1
+                    i = i + 1
+                end
+            else
+                -- Without it, only a whole burst that is one valid sequence is trusted.
+                local last = i
+                while last < n and usable(sorted[last + 1], f) and follows(sorted[last], sorted[last + 1]) do
+                    last = last + 1
+                end
+                local count = last - i + 1
+                if count % 2 == 1 and count >= MIN_FRAMES and count <= MAX_FRAMES
+                    and validWindow(sorted, i, last, i, nil) and agreesWithCamera(sorted, i, last) then
+                    keep(i, last)
+                else
+                    leftOver = leftOver + count
+                end
+                i = last + 1
+            end
+        end
+    end
+    return sequences, leftOver
+end
+
+-- Gives each merged HDR DNG to the sequence it was made from: sequence.merged lists them.
+-- By the original file name the DNG kept when a frame carries it; otherwise by capture time,
+-- only when a single sequence fits. Returns the number of DNGs that found no sequence.
+function Bracket.attachMerged(sequences, dngs)
+    for _, s in ipairs(sequences) do s.merged = {} end
+    local orphans = 0
+    for _, dng in ipairs(dngs) do
+        local target
+        if dng.preservedName and dng.preservedName ~= "" then
+            local wanted = dng.preservedName:lower()
+            for _, s in ipairs(sequences) do
+                for _, f in ipairs(s.frames) do
+                    if f.originalName and f.originalName:lower() == wanted then
+                        target = s
+                        break
+                    end
+                end
+                if target then break end
+            end
+        end
+        if not target and dng.time then
+            -- Lightroom dates the DNG within the burst (its last second, or the centre frame
+            -- once corrected).
+            local fits = 0
+            for _, s in ipairs(sequences) do
+                local first, last = s.frames[1], s.frames[#s.frames]
+                if sameSettings(dng, first) and dng.time >= first.time - 0.5 and dng.time <= last.time + 1.5 then
+                    fits = fits + 1
+                    target = s
+                end
+            end
+            if fits ~= 1 then target = nil end
+        end
+        if target then
+            target.merged[#target.merged + 1] = dng
+        else
+            orphans = orphans + 1
+        end
+    end
+    return orphans
+end
+
 local function skipped(reason)
     return { status = "skipped", reason = reason }
 end

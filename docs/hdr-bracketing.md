@@ -267,6 +267,36 @@ sources étaient dans d'autres dossiers et en piles repliées : trois DNG corrig
 vue centrée vérifiées dans les fichiers (dont la séquence décalée de +1 : 1/50 s, +1 EV), aucun
 fichier source modifié.
 
+#### Empiler les séquences
+
+Deux commandes, toutes deux limitées aux dossiers affichés dans la Bibliothèque (une pile
+appartient à un dossier) et aux vues qui ne sont pas encore dans une pile :
+
+- **« Empiler les séquences de bracketing »** : détecte toutes les séquences, puis pour chacune
+  sélectionne ses vues avec la vue centrée comme photo active et envoie à Lightroom son
+  raccourci Ctrl+G. La vue centrée se retrouve en haut de la pile. Chaque pile est vérifiée
+  avant de passer à la suivante, et la commande s'arrête à la première qui ne s'est pas
+  formée. Windows seulement pour l'instant. Il ne faut toucher ni au clavier ni à la souris
+  pendant le traitement.
+- **« Sélectionner la séquence de bracketing suivante »** : sélectionne la prochaine séquence
+  non empilée, vue centrée active ; l'utilisateur empile lui-même avec Ctrl+G. Rien n'est
+  envoyé à Lightroom : c'est le socle sûr, valable sur tous les systèmes.
+
+Un DNG fusionné présent dans le dossier rejoint la pile de sa séquence et en prend le haut,
+comme Lightroom le fait après une fusion ; sans DNG, c'est la vue centrée qui est en haut. Le
+rattachement se fait par le nom d'origine conservé dans le DNG, sinon par l'heure de prise de
+vue quand une seule séquence convient. Une séquence déjà empilée sans son DNG est complétée.
+Une séquence dont une vue est empilée avec des photos étrangères est laissée telle quelle :
+cette pile appartient à l'utilisateur.
+
+Le SDK ne sachant pas empiler, le pilotage par raccourci est la seule voie. Un raccourci est
+préféré à un nom de menu, qui change avec la langue de l'interface.
+
+Découpage : avec le nombre de vues donné par le boîtier (`AEBShotCount`), chaque séquence est
+prise à cette taille exacte ; sans lui, seule une rafale entière formant une séquence valide
+est retenue. Une séquence incomplète n'est jamais empilée. Simulé sur deux dossiers réels :
+12 séquences sur 12 et 3 sur 3, toutes avec la bonne vue centrée.
+
 Un DNG est laissé tel quel, avec la raison dans le bilan, quand ses vues sources sont
 introuvables, quand la séquence est incomplète ou quand plusieurs séquences sont possibles.
 
