@@ -54,9 +54,28 @@ Conséquences :
   EXIF standard, l'écart n'existe que dans les données Canon.
 - Le nom du DNG ne désigne pas de façon fiable la vue centrée. Il ne faut pas s'en servir pour
   retrouver les sources.
-- `PreservedFileName` désigne la première vue de la séquence dans les 12 cas. Dans ce jeu d'essai
-  la première vue est aussi la vue centrée : on ne sait donc pas encore s'il s'agit de « la
-  première » ou de « la centrée ». À trancher avec une séquence dont la vue centrée est au milieu.
+- `PreservedFileName` désigne la première vue de la séquence dans l'ordre de prise de vue, pas
+  la vue centrée ni la photo active. Il sert à retrouver la pile, pas à identifier la vue centrée.
+
+### Contre-essai avec la vue centrée au milieu
+
+Une treizième fusion, sur une séquence de 7 vues dans l'ordre −, 0, + (f/8, 2000 ISO, écarts de
+2/3 EV), confirme les constats :
+
+| | Vitesse | Compensation | Numéro boîtier |
+|---|---|---|---|
+| Première vue, la plus sombre (0000001) | 1/200 s | −2 dans les données Canon | 8310 |
+| Vue centrée (0000004) | 1/50 s | 0 | 8313 |
+| DNG fusionné | 1/200 s | −2 | `PreservedFileName` = `783_8310.CR2` |
+
+- Lightroom prend encore la vue la plus sombre, que la vue centrée soit en tête ou au milieu.
+- `PreservedFileName` vaut 8310, la première vue, et non 8313, la vue centrée. Croisé avec les
+  fusions où la photo active était la dernière vue, cela écarte aussi « photo active » et « vue
+  la plus sombre » : c'est bien la première vue.
+- `AEBBracketValue` = 0 et la vitesse médiane désignent toutes deux la vue 0000004 : les deux
+  critères de vue centrée tiennent avec cet ordre.
+- Le numéro boîtier d'un CR2 se lit dans `Canon:FileIndex`, ce qui permet de rapprocher un CR2
+  renommé du `PreservedFileName` du DNG sans passer par le catalogue.
 
 ## Critères pour reconnaître une séquence
 
@@ -82,7 +101,8 @@ Règles de découpage envisagées :
 Le champ EXIF standard `ExposureCompensation` ne sert à rien pour cela chez Canon (toujours 0).
 `BracketShotNumber` vaut 0 sur toutes les vues de ce boîtier.
 
-À vérifier : ces critères n'ont été mesurés que sur un boîtier et un seul ordre de séquence.
+À vérifier : ces critères n'ont été mesurés que sur un boîtier, avec deux ordres de séquence
+(0, −, + et −, 0, +).
 
 ## Ce que le SDK Lightroom permet
 
