@@ -1,0 +1,224 @@
+--[[
+    Tests for the bracket grouping logic of the HDR Bracketing plugin (issue #30).
+    Run from the repository root:
+        luajit tests/lua/test_hdr_bracket.lua
+    Bracket.lua is pure Lua: no Lightroom stub is needed.
+    The sequences below are real measurements (Canon EOS-1D X, 7 frames).
+]]
+
+local Bracket = dofile("hdrBracketing.lrplugin/Bracket.lua")
+
+local failures, total = 0, 0
+local function check(name, got, expected)
+    total = total + 1
+    if got ~= expected then
+        failures = failures + 1
+        print(string.format("FAIL %s: expected %s, got %s", name, tostring(expected), tostring(got)))
+    end
+end
+
+-- Sequence builders -------------------------------------------------------
+
+local function sequence(spec)
+    local frames = {}
+    for i = 1, #spec.times do
+        frames[i] = {
+            id = i,
+            time = spec.times[i],
+            shutter = spec.shutters[i],
+            aperture = spec.aperture,
+            iso = spec.iso,
+            bias = spec.biases[i],
+            autoBracket = true,
+            originalName = string.format("783_%04d.CR2", spec.firstNumber + i - 1),
+            aebValue = (spec.aebValues or spec.biases)[i],
+            aebShotCount = 7,
+        }
+    end
+    local dng = {
+        isMergedHdr = true,
+        preservedName = spec.dng.preservedName,
+        shutter = spec.dng.shutter,
+        bias = spec.dng.bias,
+        time = spec.dng.time,
+        aperture = spec.aperture,
+        iso = spec.iso,
+    }
+    return { frames = frames, dng = dng }
+end
+
+local function reversed(list)
+    local out = {}
+    for i = #list, 1, -1 do
+        out[#out + 1] = list[i]
+    end
+    return out
+end
+
+local B_SHUTTERS = { 0.005, 0.008, 0.0125, 0.02, 0.03333333333, 0.05, 0.07692307692 }
+local B_BIASES = { -2, -1.3333, -0.6667, 0, 0.6667, 1.3333, 2 }
+
+-- 0,-,+ : centre frame first
+local A = sequence({
+    aperture = 4.5, iso = 200, firstNumber = 8240,
+    times = { 37.84, 38.09, 38.43, 38.77, 39.12, 39.46, 39.81 },
+    shutters = { 0.0015625, 0.0002, 0.0004, 0.0008, 0.003125, 0.00625, 0.0125 },
+    biases = { 0, -3, -2, -1, 1, 2, 3 },
+    dng = { preservedName = "783_8241.CR2", shutter = 0.0002, bias = -3, time = 39.121 },
+})
+-- -,0,+ : centre frame in the middle, darkest first
+local B = sequence({
+    aperture = 8, iso = 2000, firstNumber = 8310,
+    times = { 55.09, 55.19, 55.29, 55.40, 55.51, 55.64, 55.78 },
+    shutters = B_SHUTTERS, biases = B_BIASES,
+    dng = { preservedName = "783_8310.CR2", shutter = 0.005, bias = -2, time = 55.091 },
+})
+-- +,0,- : centre frame in the middle, darkest last
+local C = sequence({
+    aperture = 8, iso = 2000, firstNumber = 8317,
+    times = { 19.11, 19.28, 19.42, 19.55, 19.66, 19.77, 19.87 },
+    shutters = reversed(B_SHUTTERS), biases = reversed(B_BIASES),
+    dng = { preservedName = "783_8323.CR2", shutter = 0.005, bias = -2, time = 19.871 },
+})
+-- 0,-,+ with a +1 camera compensation: the centre frame is not at 0 EV
+local D = sequence({
+    aperture = 8, iso = 8000, firstNumber = 8334,
+    times = { 16.28, 16.39, 16.50, 16.60, 16.71, 16.84, 16.98 },
+    shutters = { 0.02, 0.005, 0.008, 0.0125, 0.03333333333, 0.05, 0.07692307692 },
+    biases = { 1, -1, -0.3333, 0.3333, 1.6667, 2.3333, 3 },
+    aebValues = { 0, -2, -1.3333, -0.6667, 0.6667, 1.3333, 2 },
+    dng = { preservedName = "783_8335.CR2", shutter = 0.005, bias = -1, time = 16.391 },
+})
+
+-- Helpers: every helper copies the sequence before changing it --------------
+
+local function copy(seq)
+    local frames = {}
+    for i, f in ipairs(seq.frames) do
+        local c = {}
+        for k, v in pairs(f) do c[k] = v end
+        frames[i] = c
+    end
+    local dng = {}
+    for k, v in pairs(seq.dng) do dng[k] = v end
+    return { frames = frames, dng = dng }
+end
+
+local function withDng(seq, fields)
+    local s = copy(seq)
+    for k, v in pairs(fields) do s.dng[k] = v end
+    return s
+end
+
+local function withFrame(seq, index, fields)
+    local s = copy(seq)
+    for k, v in pairs(fields) do s.frames[index][k] = v end
+    return s
+end
+
+local function without(seq, index)
+    local s = copy(seq)
+    table.remove(s.frames, index)
+    return s
+end
+
+local function shifted(seq, dt, prefix)
+    local s = copy(seq)
+    for _, f in ipairs(s.frames) do
+        f.time = f.time + dt
+        f.originalName = f.originalName:gsub("^783_", prefix)
+    end
+    s.dng.time = s.dng.time + dt
+    s.dng.preservedName = s.dng.preservedName:gsub("^783_", prefix)
+    return s
+end
+
+-- All frames of both sequences, DNG of the first one.
+local function concatDng(x, y)
+    local s = copy(x)
+    for _, f in ipairs(copy(y).frames) do
+        s.frames[#s.frames + 1] = f
+    end
+    return s
+end
+local concat = concatDng
+
+local function shuffled(seq)
+    local s = copy(seq)
+    local order = { 4, 7, 1, 6, 2, 5, 3 }
+    local frames = {}
+    for i, from in ipairs(order) do frames[i] = s.frames[from] end
+    s.frames = frames
+    return s
+end
+
+local function stripCanon(seq)
+    local s = copy(seq)
+    for _, f in ipairs(s.frames) do
+        f.aebValue = nil
+        f.aebShotCount = nil
+    end
+    return s
+end
+
+local function stripNames(seq)
+    local s = copy(seq)
+    for _, f in ipairs(s.frames) do f.originalName = nil end
+    return s
+end
+
+local function decide(seq, opts)
+    return Bracket.decide(seq.dng, seq.frames, opts or { fixDate = true })
+end
+
+local function centreField(verdict, field)
+    return verdict.centre and verdict.centre[field] or ("no centre: " .. tostring(verdict.reason))
+end
+
+-- Tests -------------------------------------------------------------------
+
+-- centre is the median exposure, whatever the order or the camera compensation
+check("A centre", centreField(decide(A), "originalName"), "783_8240.CR2")
+check("B centre", centreField(decide(B), "originalName"), "783_8313.CR2")
+check("C centre", centreField(decide(C), "originalName"), "783_8320.CR2")
+check("D centre", centreField(decide(D), "originalName"), "783_8334.CR2")
+check("D centre bias is the camera compensation, not 0", centreField(decide(D), "bias"), 1)
+check("A status", decide(A).status, "fix")
+
+-- anchor is found by the preserved file name
+check("A anchor", (Bracket.findAnchor(A.frames, A.dng)), 2)
+check("C anchor", (Bracket.findAnchor(C.frames, C.dng)), 7)
+
+-- frames given unsorted still work
+check("unsorted", centreField(decide(shuffled(B)), "originalName"), "783_8313.CR2")
+
+-- already_correct: DNG carries the centre values
+check("already_correct",
+    decide(withDng(A, { shutter = 0.0015625, bias = 0, time = 37.84 })).status, "already_correct")
+-- date ignored when fixDate is false
+check("already_correct without date",
+    decide(withDng(A, { shutter = 0.0015625, bias = 0 }), { fixDate = false }).status, "already_correct")
+check("date still wrong",
+    decide(withDng(A, { shutter = 0.0015625, bias = 0 }), { fixDate = true }).status, "fix")
+
+-- skipped verdicts
+check("not_merged_hdr", decide(withDng(A, { isMergedHdr = false })).reason, "not_merged_hdr")
+check("no_sources", Bracket.decide(A.dng, {}, { fixDate = true }).reason, "no_sources")
+check("missing_frame", decide(without(A, 5)).reason, "shot_count_mismatch")
+check("aeb_mismatch", decide(withFrame(A, 1, { aebValue = 1 })).reason, "aeb_mismatch")
+check("darkest_mismatch", decide(withDng(A, { shutter = 0.0004 })).reason, "darkest_mismatch")
+check("not auto bracket", decide(withFrame(A, 4, { autoBracket = false })).status, "skipped")
+
+-- back_to_back: sequence A, then the same sequence again 3 s later with other names
+check("back_to_back first",
+    centreField(decide(concat(A, shifted(A, 3.0, "784_"))), "originalName"), "783_8240.CR2")
+check("back_to_back second",
+    centreField(decide(concatDng(shifted(A, 3.0, "784_"), A)), "originalName"), "784_8240.CR2")
+
+-- without Canon fields the generic rules are enough
+check("no canon fields", centreField(decide(stripCanon(B)), "originalName"), "783_8313.CR2")
+-- fallback anchor when original names are unavailable
+check("no names", centreField(decide(stripNames(A)), "time"), 37.84)
+
+print(string.format("%d/%d passed", total - failures, total))
+if failures > 0 then os.exit(1) end
