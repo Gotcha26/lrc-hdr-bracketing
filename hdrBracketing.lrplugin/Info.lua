@@ -12,13 +12,14 @@ return {
     LrPluginName = LOC "$$$/HdrBracketing/PluginName=HDR Bracketing",
     LrPluginInfoProvider = "PluginInfoProvider.lua",
     LrLibraryMenuItems = {
-        {
-            title = LOC "$$$/HdrBracketing/Menu/FixExif=Fix EXIF of merged HDR photos",
-            file = "FixHdrExif.lua",
-        },
+        -- Order of the workflow: stack first, merge by hand, then fix the merged DNG.
         {
             title = LOC "$$$/HdrBracketing/Menu/Stack=Stack bracket sequences",
             file = "StackSequences.lua",
+        },
+        {
+            title = LOC "$$$/HdrBracketing/Menu/FixExif=Fix EXIF of merged HDR photos",
+            file = "FixHdrExif.lua",
         },
         {
             title = LOC "$$$/HdrBracketing/Menu/SelectNext=Select next bracket sequence",
