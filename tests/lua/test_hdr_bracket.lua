@@ -313,5 +313,55 @@ check("no canon fields, back to back: all left over", leftGlued, 14)
 check("aeb mismatch", #(Bracket.findSequences(withFrame(A, 1, { aebValue = 1 }).frames)), 0)
 check("empty folder", #(Bracket.findSequences({})), 0)
 
+-- attachMerged: a merged HDR DNG joins the stack of its own sequence (issue #31) ---
+
+local function mergedOf(seq, id, fields)
+    local d = copy(seq).dng
+    d.id = id
+    for k, v in pairs(fields or {}) do d[k] = v end
+    return d
+end
+
+local function twoSequences()
+    return (Bracket.findSequences(framesOf(A, shifted(A, 3.0, "784_"))))
+end
+
+-- By the original file name kept in the DNG.
+local seqs = twoSequences()
+local orphans = Bracket.attachMerged(seqs, { mergedOf(shifted(A, 3.0, "784_"), "dng2"), mergedOf(A, "dng1") })
+check("attach by name: first sequence", seqs[1].merged[1] and seqs[1].merged[1].id, "dng1")
+check("attach by name: second sequence", seqs[2].merged[1] and seqs[2].merged[1].id, "dng2")
+check("attach by name: no orphan", orphans, 0)
+
+-- Two merges of the same sequence both join it.
+seqs = twoSequences()
+Bracket.attachMerged(seqs, { mergedOf(A, "first"), mergedOf(A, "second") })
+check("two merges of one sequence", #seqs[1].merged, 2)
+check("the other sequence gets none", #seqs[2].merged, 0)
+
+-- Without usable names: by capture time, for an untouched DNG and for a corrected one.
+seqs = (Bracket.findSequences(stripNames(B).frames))
+Bracket.attachMerged(seqs, { mergedOf(B, "untouched") })
+check("attach by time, untouched DNG", seqs[1].merged[1] and seqs[1].merged[1].id, "untouched")
+seqs = (Bracket.findSequences(stripNames(B).frames))
+Bracket.attachMerged(seqs, { mergedOf(B, "corrected", { shutter = 0.02, bias = 0, time = 55.40 }) })
+check("attach by time, corrected DNG", seqs[1].merged[1] and seqs[1].merged[1].id, "corrected")
+
+-- A DNG from elsewhere stays out.
+seqs = (Bracket.findSequences(copy(B).frames))
+orphans = Bracket.attachMerged(seqs, {
+    mergedOf(A, "other sequence"),
+    mergedOf(B, "other aperture", { preservedName = "999_0001.CR2", aperture = 2.8 }),
+    mergedOf(B, "another day", { preservedName = "999_0002.CR2", time = 900 }),
+})
+check("foreign DNGs are not attached", #seqs[1].merged, 0)
+check("foreign DNGs are counted", orphans, 3)
+
+-- Without names, a DNG that fits two back-to-back sequences is not guessed.
+seqs = (Bracket.findSequences(framesOf(stripNames(A), stripNames(shifted(A, 3.0, "784_")))))
+orphans = Bracket.attachMerged(seqs, { mergedOf(A, "between", { preservedName = "", time = 40.5 }) })
+check("ambiguous by time: not attached", #seqs[1].merged + #seqs[2].merged, 0)
+check("ambiguous by time: counted", orphans, 1)
+
 print(string.format("%d/%d passed", total - failures, total))
 if failures > 0 then os.exit(1) end

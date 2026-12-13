@@ -282,6 +282,13 @@ appartient à un dossier) et aux vues qui ne sont pas encore dans une pile :
   non empilée, vue centrée active ; l'utilisateur empile lui-même avec Ctrl+G. Rien n'est
   envoyé à Lightroom : c'est le socle sûr, valable sur tous les systèmes.
 
+Un DNG fusionné présent dans le dossier rejoint la pile de sa séquence et en prend le haut,
+comme Lightroom le fait après une fusion ; sans DNG, c'est la vue centrée qui est en haut. Le
+rattachement se fait par le nom d'origine conservé dans le DNG, sinon par l'heure de prise de
+vue quand une seule séquence convient. Une séquence déjà empilée sans son DNG est complétée.
+Une séquence dont une vue est empilée avec des photos étrangères est laissée telle quelle :
+cette pile appartient à l'utilisateur.
+
 Le SDK ne sachant pas empiler, le pilotage par raccourci est la seule voie. Un raccourci est
 préféré à un nom de menu, qui change avec la langue de l'interface.
 

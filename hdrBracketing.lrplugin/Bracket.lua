@@ -279,6 +279,48 @@ function Bracket.findSequences(frames)
     return sequences, leftOver
 end
 
+-- Gives each merged HDR DNG to the sequence it was made from: sequence.merged lists them.
+-- By the original file name the DNG kept when a frame carries it; otherwise by capture time,
+-- only when a single sequence fits. Returns the number of DNGs that found no sequence.
+function Bracket.attachMerged(sequences, dngs)
+    for _, s in ipairs(sequences) do s.merged = {} end
+    local orphans = 0
+    for _, dng in ipairs(dngs) do
+        local target
+        if dng.preservedName and dng.preservedName ~= "" then
+            local wanted = dng.preservedName:lower()
+            for _, s in ipairs(sequences) do
+                for _, f in ipairs(s.frames) do
+                    if f.originalName and f.originalName:lower() == wanted then
+                        target = s
+                        break
+                    end
+                end
+                if target then break end
+            end
+        end
+        if not target and dng.time then
+            -- Lightroom dates the DNG within the burst (its last second, or the centre frame
+            -- once corrected).
+            local fits = 0
+            for _, s in ipairs(sequences) do
+                local first, last = s.frames[1], s.frames[#s.frames]
+                if sameSettings(dng, first) and dng.time >= first.time - 0.5 and dng.time <= last.time + 1.5 then
+                    fits = fits + 1
+                    target = s
+                end
+            end
+            if fits ~= 1 then target = nil end
+        end
+        if target then
+            target.merged[#target.merged + 1] = dng
+        else
+            orphans = orphans + 1
+        end
+    end
+    return orphans
+end
+
 local function skipped(reason)
     return { status = "skipped", reason = reason }
 end
