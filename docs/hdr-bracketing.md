@@ -32,7 +32,7 @@ de 12 séquences de 7 vues d'un Canon EOS-1D X (ordre 0, −, −, −, +, +, +)
 | `SubSecTimeOriginal` | centièmes d'une des vues tombant dans cette dernière seconde, suivis d'un chiffre `1` | 12 sur 12 |
 | `XMP-photoshop:DateCreated` | heure de la vue qui donne son nom au DNG | 12 sur 12 |
 | Nom du fichier | celui de la photo active au moment de la fusion, suffixé `-HDR` | varie |
-| `XMP-xmpMM:PreservedFileName` | nom d'origine boîtier de la première vue de la séquence | 12 sur 12 |
+| `XMP-xmpMM:PreservedFileName` | nom d'origine boîtier de la vue la plus sombre | vérifié sur 3 fusions |
 | `ExifIFD:ExposureMode` | `Auto bracket`, conservé | 12 sur 12 |
 | `XMP-aux:IsMergedHDR` | `True` | 12 sur 12 |
 | Données propriétaires Canon (MakerNotes) | absentes | 12 sur 12 |
@@ -54,28 +54,29 @@ Conséquences :
   EXIF standard, l'écart n'existe que dans les données Canon.
 - Le nom du DNG ne désigne pas de façon fiable la vue centrée. Il ne faut pas s'en servir pour
   retrouver les sources.
-- `PreservedFileName` désigne la première vue de la séquence dans l'ordre de prise de vue, pas
-  la vue centrée ni la photo active. Il sert à retrouver la pile, pas à identifier la vue centrée.
+- `PreservedFileName` désigne la vue la plus sombre, comme la vitesse et la compensation. Il sert
+  à retrouver la pile, pas à identifier la vue centrée.
+- Le panneau Métadonnées de Lightroom affiche exactement les valeurs du fichier (vitesse,
+  correction d'exposition, date d'origine), constaté sur une capture d'écran.
 
-### Contre-essai avec la vue centrée au milieu
+### Contre-essais avec les trois ordres de séquence
 
-Une treizième fusion, sur une séquence de 7 vues dans l'ordre −, 0, + (f/8, 2000 ISO, écarts de
-2/3 EV), confirme les constats :
+Deux fusions supplémentaires, sur des séquences de 7 vues à f/8, 2000 ISO, écarts de 2/3 EV. Le
+nom d'origine boîtier de chaque vue est lu dans le catalogue (`AgLibraryFile.originalFilename`).
 
-| | Vitesse | Compensation | Numéro boîtier |
-|---|---|---|---|
-| Première vue, la plus sombre (0000001) | 1/200 s | −2 dans les données Canon | 8310 |
-| Vue centrée (0000004) | 1/50 s | 0 | 8313 |
-| DNG fusionné | 1/200 s | −2 | `PreservedFileName` = `783_8310.CR2` |
+| Ordre | Vue la plus sombre | Vue centrée | Photo active | DNG : vitesse, compensation | DNG : `PreservedFileName` |
+|---|---|---|---|---|---|
+| 0, −, + | 2e (0000041, `783_8233`) | 1re (0000040) | 7e (0000046) | 1/200 s, −2 | `783_8233.CR2` |
+| −, 0, + | 1re (0000001, `783_8310`) | 4e, 1/50 s | 1re | 1/200 s, −2 | `783_8310.CR2` |
+| +, 0, − | 7e (0000007, `783_8323`) | 4e, 1/50 s | 1re | 1/200 s, −2 | `783_8323.CR2` |
 
-- Lightroom prend encore la vue la plus sombre, que la vue centrée soit en tête ou au milieu.
-- `PreservedFileName` vaut 8310, la première vue, et non 8313, la vue centrée. Croisé avec les
-  fusions où la photo active était la dernière vue, cela écarte aussi « photo active » et « vue
-  la plus sombre » : c'est bien la première vue.
-- `AEBBracketValue` = 0 et la vitesse médiane désignent toutes deux la vue 0000004 : les deux
-  critères de vue centrée tiennent avec cet ordre.
-- Le numéro boîtier d'un CR2 se lit dans `Canon:FileIndex`, ce qui permet de rapprocher un CR2
-  renommé du `PreservedFileName` du DNG sans passer par le catalogue.
+- Dans les trois ordres, Lightroom prend la vue la plus sombre, où qu'elle soit dans la séquence
+  et quelle que soit la photo active.
+- `AEBBracketValue` = 0 et la vitesse médiane désignent la même vue centrée dans les trois ordres.
+- `Canon:FileIndex` n'est pas fiable pour retrouver le numéro boîtier d'une vue : il reste figé
+  sur toute une rafale dans deux jeux d'essai sur trois. Le nom d'origine se lit dans le catalogue.
+- Erreur corrigée : une version précédente de ce document attribuait `PreservedFileName` à la
+  première vue, à cause d'une correspondance de numéros décalée d'un cran.
 
 ## Critères pour reconnaître une séquence
 
@@ -88,6 +89,12 @@ Relevés sur 85 CR2 (1 photo isolée et 12 séquences de 7), découpage retrouv�
 | Écart de la vue | `Canon:AEBBracketValue` (0, −3, −2, −1, +1, +2, +3) | Canon |
 | Vue centrée | `AEBBracketValue` = 0 | Canon |
 | Vue centrée, repli générique | vitesse médiane du groupe, à ouverture et ISO constants | toutes marques |
+| Ordre réglé sur le boîtier | `CanonCustom:AEBSequence` (`0,-,+`, `-,0,+`, `+,0,-`) | Canon |
+| Nombre de vues réglé sur le boîtier | `CanonCustom:AEBShotCount` (`7 shots`) | Canon |
+
+`AEBSequence` et `AEBShotCount` sont des réglages du boîtier : ils figurent aussi sur les photos
+isolées. Ils donnent la taille attendue d'une séquence et la position de la vue centrée, mais
+ne disent pas si une vue appartient à un bracketing.
 
 Règles de découpage envisagées :
 
@@ -101,8 +108,8 @@ Règles de découpage envisagées :
 Le champ EXIF standard `ExposureCompensation` ne sert à rien pour cela chez Canon (toujours 0).
 `BracketShotNumber` vaut 0 sur toutes les vues de ce boîtier.
 
-À vérifier : ces critères n'ont été mesurés que sur un boîtier, avec deux ordres de séquence
-(0, −, + et −, 0, +).
+À vérifier : ces critères n'ont été mesurés que sur un boîtier, avec ses trois ordres de
+séquence (0, −, + ; −, 0, + ; +, 0, −).
 
 ## Ce que le SDK Lightroom permet
 
