@@ -35,7 +35,7 @@ local log = LrLogger("HdrBracketing")
 log:enable("logfile")
 
 -- Shown at the bottom of the report while the plug-in is under test, to tell which code ran.
-local BUILD = "2026-12-13.3"
+local BUILD = "2026-12-13.4"
 
 local CANDIDATE_WINDOW_SECONDS = 120 -- source frames are searched around the DNG capture time
 local SAVE_START_TIMEOUT = 15        -- seconds to wait for Lightroom to start writing the file
@@ -135,6 +135,30 @@ local function describe(catalog, photos)
     return list
 end
 
+-- A catalog search only returns the top photo of a collapsed stack, and the source frames
+-- usually sit below the merged DNG in such a stack: add the members of every stack met.
+local function withStackMembers(catalog, photos)
+    local out, seen = {}, {}
+    local function add(photo)
+        if not seen[photo] then
+            seen[photo] = true
+            out[#out + 1] = photo
+        end
+    end
+    if #photos == 0 then
+        return out
+    end
+    local meta = catalog:batchGetRawMetadata(photos, { "isInStackInFolder", "stackInFolderMembers" })
+    for _, photo in ipairs(photos) do
+        add(photo)
+        local m = meta[photo]
+        if m and m.isInStackInFolder and type(m.stackInFolderMembers) == "table" then
+            for _, member in ipairs(m.stackInFolderMembers) do add(member) end
+        end
+    end
+    return out
+end
+
 -- Photos of the DNG folder, cached per folder.
 local function folderPhotos(catalog, folderPath, cache)
     local key = "folder:" .. folderPath
@@ -143,7 +167,7 @@ local function folderPhotos(catalog, folderPath, cache)
             local folder = catalog:getFolderByPath(folderPath)
             return folder and folder:getPhotos(false)
         end)
-        cache[key] = describe(catalog, ok and photos or nil)
+        cache[key] = describe(catalog, withStackMembers(catalog, (ok and photos) or {}))
         log:info(string.format("folder %s: ok=%s, %d usable photo(s)%s", folderPath, tostring(ok),
             #cache[key], ok and "" or (", error: " .. tostring(photos))))
     end
@@ -162,9 +186,11 @@ local function catalogPhotosAround(catalog, time, cache)
                 searchDesc = { criteria = "captureTime", operation = "in", value = from, value2 = to },
             }
         end)
-        cache[key] = describe(catalog, ok and photos or nil)
-        log:info(string.format("catalog %s..%s: ok=%s, %s found, %d usable photo(s)%s", from, to, tostring(ok),
-            (ok and type(photos) == "table") and tostring(#photos) or "?", #cache[key],
+        local found = (ok and type(photos) == "table") and photos or {}
+        local expanded = withStackMembers(catalog, found)
+        cache[key] = describe(catalog, expanded)
+        log:info(string.format("catalog %s..%s: ok=%s, %d found, %d with stack members, %d usable photo(s)%s",
+            from, to, tostring(ok), #found, #expanded, #cache[key],
             ok and "" or (", error: " .. tostring(photos))))
     end
     return cache[key]
