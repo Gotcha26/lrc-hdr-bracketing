@@ -262,5 +262,56 @@ check("rerun without names, date still wrong",
 -- A centre frame without exposure compensation must not be compared blindly.
 check("centre without bias", decide(withFrame(stripCanon(B), 4, { bias = false })).status, "skipped")
 
+-- findSequences: cut a whole folder into bracket sequences (issue #31) -----------
+
+local function framesOf(...)
+    local out = {}
+    for _, seq in ipairs({ ... }) do
+        for _, f in ipairs(copy(seq).frames) do out[#out + 1] = f end
+    end
+    return out
+end
+
+local function centres(sequences)
+    local names = {}
+    for i, s in ipairs(sequences) do names[i] = s.centre.originalName end
+    return table.concat(names, " ")
+end
+
+local single = { frames = { {
+    id = "single", time = 10, shutter = 0.3, aperture = 4.5, iso = 200, bias = 0,
+    autoBracket = false, originalName = "783_8192.CR2", aebShotCount = 7,
+} }, dng = {} }
+
+-- A lone photo, sequence A, the same sequence again 3 s later, then sequence B at another aperture.
+local folder = framesOf(single, A, shifted(A, 3.0, "784_"), shifted(B, 0, "783_"))
+local found, leftOver = Bracket.findSequences(folder)
+check("folder: three sequences", #found, 3)
+check("folder: centres", centres(found), "783_8240.CR2 784_8240.CR2 783_8313.CR2")
+check("folder: sequence size", #found[1].frames, 7)
+check("folder: frames kept in shooting order", found[3].frames[1].originalName, "783_8310.CR2")
+check("folder: the lone photo is not counted as left over", leftOver, 0)
+
+-- Input order does not matter.
+check("unsorted folder", centres((Bracket.findSequences(shuffled(B).frames))), "783_8313.CR2")
+
+-- A sequence with a deleted frame is left alone, its neighbours are still found.
+local broken = framesOf(without(A, 5), shifted(A, 3.0, "784_"))
+local foundBroken, leftBroken = Bracket.findSequences(broken)
+check("deleted frame: only the complete sequence", centres(foundBroken), "784_8240.CR2")
+check("deleted frame: its frames are left over", leftBroken, 6)
+
+-- Without the camera frame count: a sequence alone in its burst is trusted...
+check("no canon fields, alone", centres((Bracket.findSequences(stripCanon(C).frames))), "783_8320.CR2")
+-- ...but two sequences back to back are not.
+local glued = stripCanon(concat(B, shifted(B, 3.0, "784_"))).frames
+local foundGlued, leftGlued = Bracket.findSequences(glued)
+check("no canon fields, back to back: nothing", #foundGlued, 0)
+check("no canon fields, back to back: all left over", leftGlued, 14)
+
+-- The camera says the median frame is not the centre: do not trust the sequence.
+check("aeb mismatch", #(Bracket.findSequences(withFrame(A, 1, { aebValue = 1 }).frames)), 0)
+check("empty folder", #(Bracket.findSequences({})), 0)
+
 print(string.format("%d/%d passed", total - failures, total))
 if failures > 0 then os.exit(1) end
