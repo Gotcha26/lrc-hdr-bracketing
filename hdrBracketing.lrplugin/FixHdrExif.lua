@@ -34,9 +34,6 @@ local ExifTool = require "ExifTool"
 local log = LrLogger("HdrBracketing")
 log:enable("logfile")
 
--- Shown at the bottom of the report while the plug-in is under test, to tell which code ran.
-local BUILD = "2026-12-13.4"
-
 local CANDIDATE_WINDOW_SECONDS = 120 -- source frames are searched around the DNG capture time
 local SAVE_START_TIMEOUT = 15        -- seconds to wait for Lightroom to start writing the file
 local SAVE_STABLE_SECONDS = 1        -- the file must stay unchanged this long to be "written"
@@ -329,8 +326,6 @@ local function report(results)
         lines[#lines + 1] = ""
         for _, d in ipairs(details) do lines[#lines + 1] = d end
     end
-    lines[#lines + 1] = ""
-    lines[#lines + 1] = "HDR Bracketing " .. BUILD
     LrDialogs.message(TITLE, table.concat(lines, "\n"), (counts.error > 0) and "warning" or "info")
 end
 
