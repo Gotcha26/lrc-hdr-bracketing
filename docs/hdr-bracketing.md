@@ -240,6 +240,24 @@ aucun lien fonctionnel avec Piwigo, et un dossier autonome pourra être extrait 
 dépôt le jour de la diffusion. Le flux de release actuel ne produit qu'une archive ; il faudra
 décider si ce plugin est livré avec ou à part.
 
+### Le plugin HDR Bracketing
+
+Le dossier `hdrBracketing.lrplugin`, à la racine du dépôt, contient la commande « Corriger les
+EXIF des HDR » (Bibliothèque > Modules externes supplémentaires).
+
+- **Installation** : Fichier > Gestionnaire de modules externes > Ajouter, puis choisir le
+  dossier `hdrBracketing.lrplugin`.
+- **ExifTool** est requis. Le plugin utilise celui du système, ou le chemin indiqué dans ses
+  réglages (Gestionnaire de modules externes).
+- **Réglage** : « Corriger aussi la date de prise de vue », coché par défaut.
+- **Livraison** : le plugin n'est pas inclus dans l'archive produite par `release.yml`.
+- **Tests** : `luajit tests/lua/test_hdr_bracket.lua` et `luajit tests/lua/test_hdr_exiftool.lua`,
+  depuis la racine du dépôt. Ils couvrent le regroupement et les appels ExifTool ; la commande
+  elle-même ne se vérifie que dans Lightroom.
+
+Un DNG est laissé tel quel, avec la raison dans le bilan, quand ses vues sources sont
+introuvables, quand la séquence est incomplète ou quand plusieurs séquences sont possibles.
+
 ## Sources
 
 - [Adobe : fusion HDR](https://helpx.adobe.com/lightroom-classic/help/hdr-photo-merge.html)
