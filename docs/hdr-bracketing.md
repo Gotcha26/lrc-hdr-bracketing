@@ -171,6 +171,7 @@ séquence (0, −, + ; −, 0, + ; +, 0, −).
 | Lire vitesse, ouverture, ISO, heure, appartenance à une pile | oui |
 | Lire `ExposureMode` ou les données Canon | non directement ; il faut ExifTool |
 | Sélectionner des photos et désigner la photo active | oui |
+| Chercher des photos par date (`catalog:findPhotos`, critère `captureTime`) | oui, mais seule la photo du haut d'une pile repliée revient : il faut ajouter soi-même les membres (`stackInFolderMembers`). Constaté : 19 photos renvoyées pour un jour qui en compte 125 |
 | Créer une pile sur des photos déjà au catalogue | non (seulement à l'import, d'après les retours de développeurs sur le forum Adobe) |
 | Lancer ou paramétrer une fusion HDR | non |
 | Modifier vitesse, compensation ou heure dans le catalogue | non ; ces champs viennent du fichier |
@@ -254,6 +255,17 @@ EXIF des HDR » (Bibliothèque > Modules externes supplémentaires).
 - **Tests** : `luajit tests/lua/test_hdr_bracket.lua` et `luajit tests/lua/test_hdr_exiftool.lua`,
   depuis la racine du dépôt. Ils couvrent le regroupement et les appels ExifTool ; la commande
   elle-même ne se vérifie que dans Lightroom.
+
+- **Recherche des sources** : dans le dossier du DNG, puis dans tout le catalogue autour de la
+  date de prise de vue, piles repliées comprises. Les sources n'ont pas à être dans le même
+  dossier que le DNG.
+- **Journal** : `HdrBracketing.log`, dans le dossier des journaux de Lightroom, liste les vues
+  trouvées et le verdict de chaque DNG.
+
+Première recette dans Lightroom Classic 16.0 (2026-12-13), sur trois copies de DNG dont les
+sources étaient dans d'autres dossiers et en piles repliées : trois DNG corrigés, valeurs de la
+vue centrée vérifiées dans les fichiers (dont la séquence décalée de +1 : 1/50 s, +1 EV), aucun
+fichier source modifié.
 
 Un DNG est laissé tel quel, avec la raison dans le bilan, quand ses vues sources sont
 introuvables, quand la séquence est incomplète ou quand plusieurs séquences sont possibles.
