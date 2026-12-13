@@ -174,7 +174,7 @@ séquence (0, −, + ; −, 0, + ; +, 0, −).
 | Créer une pile sur des photos déjà au catalogue | non (seulement à l'import, d'après les retours de développeurs sur le forum Adobe) |
 | Lancer ou paramétrer une fusion HDR | non |
 | Modifier vitesse, compensation ou heure dans le catalogue | non ; ces champs viennent du fichier |
-| Déclencher l'enregistrement et la relecture des métadonnées | probablement, par deux méthodes non documentées ; à vérifier en version 16 |
+| Déclencher l'enregistrement et la relecture des métadonnées | oui, par deux méthodes non documentées, vérifiées en version 16 |
 
 Ces limites viennent de témoignages du forum Adobe, pas d'une lecture de la référence du SDK
 pour la version 16. À confirmer dans la référence avant de bâtir dessus.
@@ -206,11 +206,19 @@ Essai du 2026-12-13 sur des copies (détail dans l'issue #32) :
 - Les réglages de développement (un passage en noir et blanc), l'historique et les champs de
   crédits survivent à la relecture.
 
-Déclenchement par le plugin : d'après des retours de développeurs (2013 à 2015), `LrPhoto` offre
-deux méthodes non documentées, `photo:saveMetadata()` et `photo:readMetadata()`, utilisées par
-des plugins publiés. `saveMetadata` rend la main avant la fin de l'écriture, il faut donc
-attendre avant de lancer ExifTool. `readMetadata` affiche une boîte de confirmation que
-l'utilisateur peut désactiver. Leur présence dans Lightroom Classic 16 reste à vérifier.
+Déclenchement par le plugin, vérifié par un plugin d'essai dans Lightroom Classic 16.0 :
+
+- `LrPhoto` offre deux méthodes non documentées, `photo:saveMetadata()` et
+  `photo:readMetadata()`. Elles s'appellent depuis une tâche asynchrone, sans accès en écriture
+  au catalogue.
+- `saveMetadata` écrit bien le fichier. D'après des retours de développeurs, elle rend la main
+  avant la fin de l'écriture : il faut attendre avant de lancer ExifTool.
+- `readMetadata` affiche une confirmation avec une case « Ne plus afficher ». Le catalogue se
+  met ensuite à jour progressivement, sur quelques secondes : ne pas vérifier le résultat
+  immédiatement.
+- Sans ExifTool, le SDK lit `shutterSpeed`, `exposureBias`, `aperture`, `isoSpeedRating`,
+  `dateTimeOriginal` (au centième), l'appartenance à une pile et `preservedFileName`. La vue
+  centrée se détermine donc avec le SDK seul ; ExifTool ne sert qu'à écrire dans le DNG.
 
 ### Aide à l'empilement
 
