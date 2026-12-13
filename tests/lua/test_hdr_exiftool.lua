@@ -1,0 +1,72 @@
+--[[
+    Tests for the pure parts of ExifTool.lua, HDR Bracketing plugin (issue #30).
+    Run from the repository root:
+        luajit tests/lua/test_hdr_exiftool.lua
+    Lightroom's import is stubbed; locate() and run() are not exercised here.
+]]
+
+import = function() return {} end
+
+local ExifTool = dofile("hdrBracketing.lrplugin/ExifTool.lua")
+
+local failures, total = 0, 0
+local function check(name, got, expected)
+    total = total + 1
+    if got ~= expected then
+        failures = failures + 1
+        print(string.format("FAIL %s: expected %s, got %s", name, tostring(expected), tostring(got)))
+    end
+end
+
+-- Real output of ExifTool 13.33 for buildReadArgs, tab separated.
+local sample = table.concat({
+    "20261213-213216-0000001-HDR.dng\t0.005\t8\t8000\t-1\t2026:12:13 21:32:16.391\t2\t-\t-\tTrue\t783_8335.CR2",
+    "20261213-213216-0000001.CR2\t0.02\t8\t8000\t1\t2026:12:13 21:32:16.28\t2\t0\t7 shots\t-\t-",
+    "20261213-213216-0000005.CR2\t0.03333333333\t8\t8000\t1.666666667\t2026:12:13 21:32:16.71\t2\t0.666666666666667\t7 shots\t-\t-",
+}, "\r\n") .. "\r\n"
+
+local t = ExifTool.parseTable(sample)
+local dng = t["20261213-213216-0000001-hdr.dng"] or {}
+check("dng shutter", dng.shutter, 0.005)
+check("dng bias", dng.bias, -1)
+check("dng merged", dng.isMergedHdr, true)
+check("dng preserved", dng.preservedName, "783_8335.CR2")
+check("dng aebValue absent", dng.aebValue, nil)
+check("dng aebShotCount absent", dng.aebShotCount, nil)
+local cr2 = t["20261213-213216-0000001.cr2"] or {}
+check("cr2 autoBracket", cr2.autoBracket, true)
+check("cr2 aebShotCount", cr2.aebShotCount, 7)
+check("cr2 aebValue", cr2.aebValue, 0)
+check("cr2 not merged", cr2.isMergedHdr, false)
+check("cr2 preserved absent", cr2.preservedName, nil)
+check("cr2 aperture", cr2.aperture, 8)
+check("cr2 iso", cr2.iso, 8000)
+
+-- parseTime: sub-seconds of any length, differences are exact
+local a = ExifTool.parseTime("2026:12:13 21:32:16.28")
+local b = ExifTool.parseTime("2026:12:13 21:32:16.391")
+check("time diff", math.abs((b - a) - 0.111) < 1e-6, true)
+check("day rollover",
+    ExifTool.parseTime("2026:12:14 00:00:01") - ExifTool.parseTime("2026:12:13 23:59:59"), 2)
+check("no sub-seconds", ExifTool.parseTime("2026:12:13 21:32:16") ~= nil, true)
+check("missing time", ExifTool.parseTime("-"), nil)
+local other = ExifTool.parseTable((sample:gsub("\t2\t0\t7 shots", "\t0\t0\t7 shots")))
+check("ExposureMode other than 2", (other["20261213-213216-0000001.cr2"] or {}).autoBracket, false)
+
+-- read args: charset first, one path per line, paths untouched (accents and spaces kept)
+local r = ExifTool.buildReadArgs({ "D:\\Mes images\\La Garde Adhémar\\a.CR2" })
+check("read charset", r[1] .. " " .. r[2], "-charset filename=utf8")
+check("read last line is the path", r[#r], "D:\\Mes images\\La Garde Adhémar\\a.CR2")
+
+-- write args
+local w = table.concat(ExifTool.buildWriteArgs("C:\\p\\centre.CR2", "C:\\p\\x-HDR.dng", true), "\n")
+check("write has overwrite_original", w:find("-overwrite_original", 1, true) ~= nil, true)
+check("write copies date", w:find("-ExifIFD:DateTimeOriginal", 1, true) ~= nil, true)
+check("write target is last", w:match("[^\n]+$"), "C:\\p\\x-HDR.dng")
+local w2 = table.concat(ExifTool.buildWriteArgs("C:\\p\\centre.CR2", "C:\\p\\x-HDR.dng", false), "\n")
+check("no date when fixDate is false", w2:find("DateTimeOriginal", 1, true), nil)
+check("refuses a non-DNG target", (pcall(ExifTool.buildWriteArgs, "C:\\p\\a.CR2", "C:\\p\\b.CR2", true)), false)
+check("accepts upper-case extension", (pcall(ExifTool.buildWriteArgs, "C:\\p\\a.CR2", "C:\\p\\b.DNG", true)), true)
+
+print(string.format("%d/%d passed", total - failures, total))
+if failures > 0 then os.exit(1) end
