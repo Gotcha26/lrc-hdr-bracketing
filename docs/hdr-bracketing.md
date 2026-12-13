@@ -8,7 +8,8 @@ avant toute écriture de code. Il sert de référence aux issues liées.
 Lors d'une fusion HDR, Lightroom Classic écrit dans le `-HDR.dng` des données d'exposition
 qui ne sont pas celles de la vue centrée (0 EV) de la séquence. Deux objectifs, dans cet ordre :
 
-1. **Corriger les EXIF du DNG fusionné** pour qu'ils reflètent la vue centrée : vitesse et
+1. **Corriger les EXIF du DNG fusionné** pour qu'ils reflètent la vue centrée (voir sa
+   définition plus bas) : vitesse et
    compensation d'exposition. L'ouverture est identique sur toute la séquence par construction.
 2. **Aider à empiler les séquences de bracketing**, avec la vue centrée en haut de la pile.
    La vue centrée peut être la première de la séquence ou se trouver au milieu.
@@ -18,6 +19,26 @@ parce que ses réglages s'ajustent pile par pile.
 
 Le plugin est pensé pour être diffusé : le nombre de vues, les écarts et la position de la vue
 centrée ne doivent pas être supposés fixes.
+
+## Définition de la vue centrée
+
+La vue centrée est le **milieu arithmétique de la séquence** : la vue dont l'exposition est la
+médiane du groupe. Elle n'est **pas** « la vue à 0 EV ». Si une correction d'exposition est réglée
+sur le boîtier au moment de la prise de vue, toute la séquence est décalée et son centre ne vaut
+plus 0. C'est souvent 0, ce n'est jamais garanti.
+
+Conséquences :
+
+- Le critère de référence pour identifier la vue centrée est la médiane des expositions du
+  groupe. Le nombre de vues d'un bracketing étant impair, elle désigne une vue unique.
+- La compensation à écrire dans le DNG corrigé est celle de la vue centrée, quelle qu'elle soit,
+  et non un 0 forcé.
+- `Canon:AEBBracketValue` = 0 coïncide avec la médiane dans tous les essais, mais tous ont été
+  faits sans correction d'exposition. On ne sait pas si ce champ est un écart relatif au centre
+  (il resterait alors valable) ou une valeur absolue. À mesurer avec une séquence décalée ; d'ici
+  là il ne sert que de recoupement.
+
+Dans la suite, « 0 EV » et « écart à 0 » décrivent les jeux d'essai, pas une règle.
 
 ## Ce que Lightroom écrit dans le DNG fusionné
 
@@ -87,8 +108,8 @@ Relevés sur 85 CR2 (1 photo isolée et 12 séquences de 7), découpage retrouv�
 | La vue fait partie d'un bracketing | `ExifIFD:ExposureMode` = `Auto bracket` (valeur 2) | EXIF standard, toutes marques en principe |
 | Idem, côté Canon | `Canon:BracketMode` = `AEB` (valeur 1) | Canon |
 | Écart de la vue | `Canon:AEBBracketValue` (0, −3, −2, −1, +1, +2, +3) | Canon |
-| Vue centrée | `AEBBracketValue` = 0 | Canon |
-| Vue centrée, repli générique | vitesse médiane du groupe, à ouverture et ISO constants | toutes marques |
+| Vue centrée, critère de référence | exposition médiane du groupe (vitesse médiane, à ouverture et ISO constants) | toutes marques |
+| Vue centrée, recoupement | `AEBBracketValue` = 0, non vérifié avec une correction d'exposition | Canon |
 | Ordre réglé sur le boîtier | `CanonCustom:AEBSequence` (`0,-,+`, `-,0,+`, `+,0,-`) | Canon |
 | Nombre de vues réglé sur le boîtier | `CanonCustom:AEBShotCount` (`7 shots`) | Canon |
 
