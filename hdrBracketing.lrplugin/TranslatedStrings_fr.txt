@@ -10,7 +10,7 @@
 "$$$/HdrBracketing/Settings/NotFound=ExifTool introuvable"
 "$$$/HdrBracketing/Settings/ExifToolHint=Laissez le chemin vide pour utiliser l'ExifTool installé sur le système."
 "$$$/HdrBracketing/Settings/FixDate=Corriger aussi la date de prise de vue"
-"$$$/HdrBracketing/Reason/NoSources=vues sources introuvables dans le dossier"
+"$$$/HdrBracketing/Reason/NoSources=vues sources introuvables dans le catalogue"
 "$$$/HdrBracketing/Reason/Ambiguous=plusieurs séquences possibles"
 "$$$/HdrBracketing/Reason/ShotCount=séquence incomplète (nombre de vues différent du réglage du boîtier)"
 "$$$/HdrBracketing/Reason/Aeb=la vue médiane n'est pas la vue centrée selon le boîtier"

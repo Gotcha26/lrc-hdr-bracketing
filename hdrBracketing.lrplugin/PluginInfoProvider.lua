@@ -47,7 +47,7 @@ local function sectionsForTopOfDialog(f, propertyTable)
                 },
                 f:edit_field {
                     value = bind "exiftoolPath",
-                    width_in_chars = 40,
+                    width_in_chars = 28,
                     immediate = false,
                 },
                 f:push_button {
@@ -65,19 +65,19 @@ local function sectionsForTopOfDialog(f, propertyTable)
                         end
                     end,
                 },
-                f:push_button {
-                    title = LOC "$$$/HdrBracketing/Settings/Check=Check",
-                    action = function()
-                        refreshStatus(propertyTable, prefs)
-                    end,
-                },
             },
             f:row {
                 f:static_text { title = "", width = LrView.share "hdrBracketingLabel" },
                 f:static_text {
                     bind_to_object = propertyTable,
                     title = bind "exiftoolStatus",
-                    width_in_chars = 50,
+                    width_in_chars = 28,
+                },
+                f:push_button {
+                    title = LOC "$$$/HdrBracketing/Settings/Check=Check",
+                    action = function()
+                        refreshStatus(propertyTable, prefs)
+                    end,
                 },
             },
             f:row {

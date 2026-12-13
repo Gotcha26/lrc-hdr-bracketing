@@ -16,6 +16,7 @@
 ]]
 
 local LrApplication = import "LrApplication"
+local LrDate = import "LrDate"
 local LrDialogs = import "LrDialogs"
 local LrFileUtils = import "LrFileUtils"
 local LrFunctionContext = import "LrFunctionContext"
@@ -36,7 +37,7 @@ local TITLE = LOC "$$$/HdrBracketing/Menu/FixExif=Fix EXIF of merged HDR photos"
 
 local function reasonText(reason, detail)
     local texts = {
-        no_sources = LOC "$$$/HdrBracketing/Reason/NoSources=source frames not found in the folder",
+        no_sources = LOC "$$$/HdrBracketing/Reason/NoSources=source frames not found in the catalog",
         ambiguous = LOC "$$$/HdrBracketing/Reason/Ambiguous=several sequences are possible",
         shot_count_mismatch = LOC "$$$/HdrBracketing/Reason/ShotCount=incomplete sequence (frame count differs from the camera setting)",
         aeb_mismatch = LOC "$$$/HdrBracketing/Reason/Aeb=the median frame is not the centre frame according to the camera",
@@ -106,28 +107,53 @@ local function selectedDngs(catalog)
     return dngs
 end
 
--- Photos of a folder with what is needed to pick candidates, cached per folder.
-local function folderPhotos(catalog, folderPath, cache)
-    if cache[folderPath] then
-        return cache[folderPath]
-    end
+-- What is needed to pick candidates among some photos.
+local function describe(catalog, photos)
     local list = {}
-    local folder = catalog:getFolderByPath(folderPath)
-    if folder then
-        local photos = folder:getPhotos(false)
-        local meta = catalog:batchGetRawMetadata(photos,
-            { "path", "fileFormat", "dateTimeOriginal", "isVirtualCopy" })
-        for _, photo in ipairs(photos) do
-            local m = meta[photo]
-            -- Source frames are raw files, possibly converted to DNG.
-            if m and m.path and not m.isVirtualCopy
-                and (m.fileFormat == "RAW" or m.fileFormat == "DNG") then
-                list[#list + 1] = { photo = photo, path = m.path, time = m.dateTimeOriginal }
-            end
+    if not photos or #photos == 0 then
+        return list
+    end
+    local meta = catalog:batchGetRawMetadata(photos,
+        { "path", "fileFormat", "dateTimeOriginal", "isVirtualCopy" })
+    for _, photo in ipairs(photos) do
+        local m = meta[photo]
+        -- Source frames are raw files, possibly converted to DNG.
+        if m and m.path and not m.isVirtualCopy
+            and (m.fileFormat == "RAW" or m.fileFormat == "DNG") then
+            list[#list + 1] = { photo = photo, path = m.path, time = m.dateTimeOriginal }
         end
     end
-    cache[folderPath] = list
     return list
+end
+
+-- Photos of the DNG folder, cached per folder.
+local function folderPhotos(catalog, folderPath, cache)
+    local key = "folder:" .. folderPath
+    if not cache[key] then
+        local ok, photos = LrTasks.pcall(function()
+            local folder = catalog:getFolderByPath(folderPath)
+            return folder and folder:getPhotos(false)
+        end)
+        cache[key] = describe(catalog, ok and photos or nil)
+    end
+    return cache[key]
+end
+
+-- Photos of the whole catalog shot around a capture time (the day before to the day after),
+-- cached per period. The source frames are not always in the folder of the merged DNG.
+local function catalogPhotosAround(catalog, time, cache)
+    local from = LrDate.timeToUserFormat(time - 86400, "%Y-%m-%d")
+    local to = LrDate.timeToUserFormat(time + 86400, "%Y-%m-%d")
+    local key = "period:" .. from .. ":" .. to
+    if not cache[key] then
+        local ok, photos = LrTasks.pcall(function()
+            return catalog:findPhotos {
+                searchDesc = { criteria = "captureTime", operation = "in", value = from, value2 = to },
+            }
+        end)
+        cache[key] = describe(catalog, ok and photos or nil)
+    end
+    return cache[key]
 end
 
 local function originalName(photo)
@@ -152,13 +178,24 @@ end
 -- Handles one DNG. Returns status ("fixed", "already_correct", "skipped", "error"), reason, detail.
 local function processDng(catalog, exe, fixDate, dng, cache)
     local dngTime = dng.photo:getRawMetadata("dateTimeOriginal")
+    -- ExifTool results are matched by file name: one file per name, the DNG itself first.
     local candidates, paths = {}, { dng.path }
-    for _, c in ipairs(folderPhotos(catalog, LrPathUtils.parent(dng.path), cache)) do
-        if c.path ~= dng.path and c.time and dngTime
-            and math.abs(c.time - dngTime) <= CANDIDATE_WINDOW_SECONDS then
-            candidates[#candidates + 1] = c
-            paths[#paths + 1] = c.path
+    local seenName = { [LrPathUtils.leafName(dng.path):lower()] = true }
+    local function consider(list)
+        for _, c in ipairs(list) do
+            local name = LrPathUtils.leafName(c.path):lower()
+            if not seenName[name] and c.time and dngTime
+                and math.abs(c.time - dngTime) <= CANDIDATE_WINDOW_SECONDS then
+                seenName[name] = true
+                candidates[#candidates + 1] = c
+                paths[#paths + 1] = c.path
+            end
         end
+    end
+    -- The DNG folder first: when a frame exists twice in the catalog, the neighbour wins.
+    consider(folderPhotos(catalog, LrPathUtils.parent(dng.path), cache))
+    if dngTime then
+        consider(catalogPhotosAround(catalog, dngTime, cache))
     end
 
     local records, output = readRecords(exe, paths)
@@ -167,11 +204,15 @@ local function processDng(catalog, exe, fixDate, dng, cache)
         return "error", "error", firstLine(output)
     end
 
-    local frames = {}
+    local frames, seenFrame = {}, {}
     for _, c in ipairs(candidates) do
         local record = records[LrPathUtils.leafName(c.path):lower()]
-        -- Another merge of the same sequence is not a source frame.
-        if record and not record.isMergedHdr and record.shutter and record.time then
+        -- Another merge of the same sequence is not a source frame, and a frame present
+        -- twice in the catalog (a copy in another folder) counts once.
+        local key = record and record.shutter and record.time
+            and string.format("%.3f|%.6g", record.time, record.shutter)
+        if key and not record.isMergedHdr and not seenFrame[key] then
+            seenFrame[key] = true
             record.id = c.photo
             record.path = c.path
             record.originalName = originalName(c.photo)
