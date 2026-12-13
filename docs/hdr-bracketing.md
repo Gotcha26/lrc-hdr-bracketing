@@ -203,8 +203,8 @@ Essai du 2026-12-13 sur des copies (détail dans l'issue #32) :
 - À l'enregistrement, Lightroom réécrit dans le fichier la date du catalogue, mais laisse la
   vitesse et la compensation. La correction de date doit donc venir après l'enregistrement.
 
-- Les réglages de développement (un passage en noir et blanc) et l'historique survivent à la
-  relecture.
+- Les réglages de développement (un passage en noir et blanc), l'historique et les champs de
+  crédits survivent à la relecture.
 
 Déclenchement par le plugin : d'après des retours de développeurs (2013 à 2015), `LrPhoto` offre
 deux méthodes non documentées, `photo:saveMetadata()` et `photo:readMetadata()`, utilisées par
