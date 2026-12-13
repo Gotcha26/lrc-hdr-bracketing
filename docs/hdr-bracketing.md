@@ -33,12 +33,39 @@ Conséquences :
   groupe. Le nombre de vues d'un bracketing étant impair, elle désigne une vue unique.
 - La compensation à écrire dans le DNG corrigé est celle de la vue centrée, quelle qu'elle soit,
   et non un 0 forcé.
-- `Canon:AEBBracketValue` = 0 coïncide avec la médiane dans tous les essais, mais tous ont été
-  faits sans correction d'exposition. On ne sait pas si ce champ est un écart relatif au centre
-  (il resterait alors valable) ou une valeur absolue. À mesurer avec une séquence décalée ; d'ici
-  là il ne sert que de recoupement.
+- `Canon:AEBBracketValue` est un écart **relatif au centre** de la séquence : il vaut 0 sur la
+  vue centrée même quand la séquence est décalée (mesuré, voir ci-dessous). Chez Canon,
+  `AEBBracketValue` = 0 désigne donc bien la vue centrée, et non « la vue à 0 EV ».
 
-Dans la suite, « 0 EV » et « écart à 0 » décrivent les jeux d'essai, pas une règle.
+Dans la suite, « 0 EV » décrit les jeux d'essai sans correction d'exposition, pas une règle.
+
+### Essai avec une correction d'exposition de +1
+
+Séquence de 7 vues, ordre 0, −, +, écarts de 2/3 EV, correction de +1 réglée sur le boîtier
+(f/8, 8000 ISO).
+
+| Vue | Vitesse | `ExifIFD:ExposureCompensation` | `Canon:ExposureCompensation` | `AEBBracketValue` |
+|---|---|---|---|---|
+| 1, centrée | 1/50 s | +1 | +1 | 0 |
+| 2, la plus sombre | 1/200 s | −1 | +1 | −2 |
+| 3 | 1/125 s | −1/3 | +1 | −1,33 |
+| 4 | 1/80 s | +1/3 | +1 | −0,67 |
+| 5 | 1/30 s | +1,67 | +1 | +0,67 |
+| 6 | 1/20 s | +2,33 | +1 | +1,33 |
+| 7 | 1/13 s | +3 | +1 | +2 |
+| DNG fusionné | 1/200 s | −1 | absent | absent |
+
+Trois champs distincts portent donc trois informations :
+
+- `ExifIFD:ExposureCompensation` (EXIF standard) : compensation **absolue** de la vue, réglage
+  du boîtier et écart de bracketing cumulés.
+- `Canon:ExposureCompensation` : réglage du boîtier, identique sur toute la séquence. C'est la
+  valeur du centre.
+- `Canon:AEBBracketValue` : écart relatif au centre.
+
+Lightroom ne calcule rien : il recopie dans le DNG la vitesse et la compensation standard de la
+vue la plus sombre (ici −1, soit +1 de réglage et −2 d'écart). La valeur correcte à écrire est
+celle de la vue centrée, ici +1.
 
 ## Ce que Lightroom écrit dans le DNG fusionné
 
@@ -48,12 +75,12 @@ de 12 séquences de 7 vues d'un Canon EOS-1D X (ordre 0, −, −, −, +, +, +)
 | Champ du DNG | Valeur écrite par Lightroom | Constance |
 |---|---|---|
 | `ExifIFD:ExposureTime`, `ShutterSpeedValue` | vitesse de la vue la plus courte (la plus sombre) | 12 sur 12 |
-| `ExifIFD:ExposureCompensation` | écart de bracketing de la vue la plus sombre (−2 ou −3) | 12 sur 12 |
+| `ExifIFD:ExposureCompensation` | compensation de la vue la plus sombre (−2 ou −3 dans ces essais) | 12 sur 12 |
 | `ExifIFD:DateTimeOriginal`, `CreateDate`, `XMP-xmp:CreateDate` | dernière seconde de la rafale | 12 sur 12 |
 | `SubSecTimeOriginal` | centièmes d'une des vues tombant dans cette dernière seconde, suivis d'un chiffre `1` | 12 sur 12 |
 | `XMP-photoshop:DateCreated` | heure de la vue qui donne son nom au DNG | 12 sur 12 |
 | Nom du fichier | celui de la photo active au moment de la fusion, suffixé `-HDR` | varie |
-| `XMP-xmpMM:PreservedFileName` | nom d'origine boîtier de la vue la plus sombre | vérifié sur 3 fusions |
+| `XMP-xmpMM:PreservedFileName` | nom d'origine boîtier de la vue la plus sombre | vérifié sur 4 fusions |
 | `ExifIFD:ExposureMode` | `Auto bracket`, conservé | 12 sur 12 |
 | `XMP-aux:IsMergedHDR` | `True` | 12 sur 12 |
 | Données propriétaires Canon (MakerNotes) | absentes | 12 sur 12 |
@@ -63,7 +90,7 @@ Exemple, séquence 0000048 à 0000054 (f/4,5, 200 ISO) :
 | | Vitesse | Compensation | Heure |
 |---|---|---|---|
 | Vue centrée (0000048) | 1/640 s | 0 | 15:39:37.84 |
-| Vue la plus sombre (0000049) | 1/5000 s | 0 en EXIF standard, −3 dans les données Canon | 15:39:38.09 |
+| Vue la plus sombre (0000049) | 1/5000 s | −3 | 15:39:38.09 |
 | DNG fusionné | 1/5000 s | −3 | 15:39:39.12 |
 
 Conséquences :
@@ -71,8 +98,9 @@ Conséquences :
 - **Agir à la source est exclu.** La photo active change le nom du fichier et
   `photoshop:DateCreated`, mais pas la vitesse ni la compensation. Rien dans la sélection ne
   permet d'orienter Lightroom vers la vue centrée. Seule une correction après fusion est possible.
-- La compensation du DNG est calculée par Lightroom : les CR2 portent tous `0` dans le champ
-  EXIF standard, l'écart n'existe que dans les données Canon.
+- La compensation du DNG est recopiée du champ EXIF standard de la vue la plus sombre. Erreur
+  corrigée : une version précédente affirmait que les CR2 portaient tous `0` dans ce champ ; la
+  lecture avait pris `Canon:ExposureCompensation` (réglage du boîtier) pour le champ standard.
 - Le nom du DNG ne désigne pas de façon fiable la vue centrée. Il ne faut pas s'en servir pour
   retrouver les sources.
 - `PreservedFileName` désigne la vue la plus sombre, comme la vitesse et la compensation. Il sert
@@ -109,7 +137,9 @@ Relevés sur 85 CR2 (1 photo isolée et 12 séquences de 7), découpage retrouv�
 | Idem, côté Canon | `Canon:BracketMode` = `AEB` (valeur 1) | Canon |
 | Écart de la vue | `Canon:AEBBracketValue` (0, −3, −2, −1, +1, +2, +3) | Canon |
 | Vue centrée, critère de référence | exposition médiane du groupe (vitesse médiane, à ouverture et ISO constants) | toutes marques |
-| Vue centrée, recoupement | `AEBBracketValue` = 0, non vérifié avec une correction d'exposition | Canon |
+| Vue centrée, côté Canon | `AEBBracketValue` = 0, vérifié avec une correction d'exposition de +1 | Canon |
+| Compensation absolue de la vue | `ExifIFD:ExposureCompensation` | EXIF standard |
+| Valeur du centre de la séquence | `Canon:ExposureCompensation` | Canon |
 | Ordre réglé sur le boîtier | `CanonCustom:AEBSequence` (`0,-,+`, `-,0,+`, `+,0,-`) | Canon |
 | Nombre de vues réglé sur le boîtier | `CanonCustom:AEBShotCount` (`7 shots`) | Canon |
 
@@ -126,7 +156,9 @@ Règles de découpage envisagées :
 - Sans données propriétaires, on coupe sur la répétition d'une vitesse déjà vue ou sur un trou
   dans l'heure de prise de vue.
 
-Le champ EXIF standard `ExposureCompensation` ne sert à rien pour cela chez Canon (toujours 0).
+Le champ EXIF standard `ExposureCompensation` porte la compensation absolue de chaque vue. Comme
+la vitesse, il est accessible au SDK sans ExifTool : la médiane du groupe peut donc en principe
+se calculer avec le SDK seul. À confirmer en lisant ces valeurs depuis un plugin.
 `BracketShotNumber` vaut 0 sur toutes les vues de ce boîtier.
 
 À vérifier : ces critères n'ont été mesurés que sur un boîtier, avec ses trois ordres de
