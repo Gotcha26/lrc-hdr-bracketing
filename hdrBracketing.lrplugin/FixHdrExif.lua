@@ -25,8 +25,17 @@ local LrPrefs = import "LrPrefs"
 local LrProgressScope = import "LrProgressScope"
 local LrTasks = import "LrTasks"
 
+local LrLogger = import "LrLogger"
+
 local Bracket = require "Bracket"
 local ExifTool = require "ExifTool"
+
+-- Log file: HdrBracketing.log in Lightroom's log folder (LrClassicLogs).
+local log = LrLogger("HdrBracketing")
+log:enable("logfile")
+
+-- Shown at the bottom of the report while the plug-in is under test, to tell which code ran.
+local BUILD = "2026-12-13.3"
 
 local CANDIDATE_WINDOW_SECONDS = 120 -- source frames are searched around the DNG capture time
 local SAVE_START_TIMEOUT = 15        -- seconds to wait for Lightroom to start writing the file
@@ -135,6 +144,8 @@ local function folderPhotos(catalog, folderPath, cache)
             return folder and folder:getPhotos(false)
         end)
         cache[key] = describe(catalog, ok and photos or nil)
+        log:info(string.format("folder %s: ok=%s, %d usable photo(s)%s", folderPath, tostring(ok),
+            #cache[key], ok and "" or (", error: " .. tostring(photos))))
     end
     return cache[key]
 end
@@ -152,6 +163,9 @@ local function catalogPhotosAround(catalog, time, cache)
             }
         end)
         cache[key] = describe(catalog, ok and photos or nil)
+        log:info(string.format("catalog %s..%s: ok=%s, %s found, %d usable photo(s)%s", from, to, tostring(ok),
+            (ok and type(photos) == "table") and tostring(#photos) or "?", #cache[key],
+            ok and "" or (", error: " .. tostring(photos))))
     end
     return cache[key]
 end
@@ -221,6 +235,15 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     end
 
     local verdict = Bracket.decide(dngRecord, frames, { fixDate = fixDate })
+    log:info(string.format("%s: dngTime=%s, %d candidate(s), %d frame(s), preserved=%s, shutter=%s -> %s %s",
+        LrPathUtils.leafName(dng.path), tostring(dngTime), #candidates, #frames,
+        tostring(dngRecord.preservedName), tostring(dngRecord.shutter),
+        verdict.status, tostring(verdict.reason or "")))
+    for _, f in ipairs(frames) do
+        log:info(string.format("    frame %s shutter=%s bias=%s time=%s autoBracket=%s original=%s",
+            LrPathUtils.leafName(f.path), tostring(f.shutter), tostring(f.bias), tostring(f.time),
+            tostring(f.autoBracket), tostring(f.originalName)))
+    end
     if verdict.reason == "not_merged_hdr" then
         return "ignored" -- an ordinary DNG in the selection is not a problem to report
     end
@@ -280,6 +303,8 @@ local function report(results)
         lines[#lines + 1] = ""
         for _, d in ipairs(details) do lines[#lines + 1] = d end
     end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "HDR Bracketing " .. BUILD
     LrDialogs.message(TITLE, table.concat(lines, "\n"), (counts.error > 0) and "warning" or "info")
 end
 
