@@ -12,6 +12,7 @@ local LrFunctionContext = import "LrFunctionContext"
 local LrPrefs = import "LrPrefs"
 
 local ExifTool = require "ExifTool"
+local Keys = require "Keys"
 local Sequences = require "Sequences"
 
 local TITLE = LOC "$$$/HdrBracketing/Menu/SelectNext=Select next bracket sequence"
@@ -45,5 +46,6 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.SelectNextSequence", f
     end
 
     Sequences.select(sequences[1])
-    LrDialogs.showBezel(LOC("$$$/HdrBracketing/Stack/Selected=Sequence selected, ^1 left: stack it with Ctrl+G", #sequences - 1))
+    LrDialogs.showBezel(LOC("$$$/HdrBracketing/Stack/Selected=Sequence selected, ^1 left: stack it with ^2",
+        #sequences - 1, Keys.shortcutLabel()))
 end)

@@ -179,8 +179,9 @@ function ExifTool.locate(prefPath)
     local candidates = { "exiftool" }
     if MAC_ENV then
         -- Lightroom does not inherit the shell PATH on macOS.
-        candidates[#candidates + 1] = "/usr/local/bin/exiftool"
-        candidates[#candidates + 1] = "/opt/homebrew/bin/exiftool"
+        candidates[#candidates + 1] = "/usr/local/bin/exiftool" -- official installer, Homebrew on Intel
+        candidates[#candidates + 1] = "/opt/homebrew/bin/exiftool" -- Homebrew, Apple silicon
+        candidates[#candidates + 1] = "/opt/local/bin/exiftool" -- MacPorts
     end
     for _, candidate in ipairs(candidates) do
         local exitCode = ExifTool.run(candidate, { "-ver" })
