@@ -293,15 +293,36 @@ Envoi du raccourci selon le système :
   Un refus arrête la commande avant toute pile, avec un message qui indique le réglage à
   activer. Le journal note la réponse brute d'`osascript`.
 
-Écrit sous Windows sans accès à un Mac : rien de la partie macOS n'a été essayé. Points à
-vérifier sur une vraie machine :
+Écrit sous Windows sans accès à un Mac : rien de la partie macOS n'a été essayé.
 
-- Cmd+G empile-t-il quelle que soit la langue de l'interface, et quelle que soit la
-  disposition du clavier (le script tape le caractère « g », pas une touche physique) ?
-- La photo active devient-elle le haut de la pile, comme sous Windows ?
-- L'identifiant `com.adobe.LightroomClassic…` est-il le bon, et les numéros d'erreur
-  reconnus comme refus (-1743 pour l'Automatisation ; -1719, -25211 et 1002 pour
-  l'Accessibilité) sont-ils bien ceux que renvoie le macOS testé ?
+Établi par des sources (recherche du 2026-12-14) :
+
+- Cmd+G est le raccourci documenté par Adobe pour « Associer dans une pile » sous macOS.
+- La photo active prend le haut de la pile : c'est la règle documentée par Adobe, sur tous
+  les systèmes.
+- L'identifiant de Lightroom Classic est `com.adobe.LightroomClassicCC7` (Info.plist, rapports
+  de plantage de la version 12.3) ; le script cherche le préfixe `com.adobe.LightroomClassic`.
+- Le plugin Any Menu de John R. Ellis pilote Lightroom de la même façon : macOS demande alors
+  que « Adobe Lightroom Classic » puisse contrôler System Events, puis l'autorisation
+  d'Accessibilité pour Lightroom. Son auteur juge ce pilotage « un peu capricieux ».
+- -1743 signale un refus d'Automatisation. -1719, -25211 et 1002 signalent un refus
+  d'Accessibilité : ces trois codes viennent de forums, pas d'une documentation d'Apple.
+- Mettre une application au premier plan via System Events peut déjà exiger l'Accessibilité :
+  le refus survient alors à cette étape, avec les mêmes codes, et reçoit le même message.
+
+Points à vérifier sur une vraie machine :
+
+- Cmd+G empile-t-il dans chaque langue d'interface ? En 2018, la version allemande de
+  Lightroom 7.4 ouvrait les Préférences avec Cmd+G, à cause d'une erreur de traduction.
+  La disposition du clavier ne devrait pas compter : le script tape le caractère « g », pas
+  une touche physique.
+- L'autorisation donnée à Lightroom suffit-elle ? Des forums rapportent des cas où macOS
+  bloque `osascript` lui-même malgré l'autorisation de l'application parente, et des
+  autorisations qui « expirent ».
+- Des plantages de Lightroom pendant `LrTasks.execute` sont signalés sous macOS récent
+  (Lightroom 14.5, macOS 26). Le correctif EXIF appelle déjà ExifTool de cette façon : la
+  fonction n'apporte pas de risque nouveau, mais l'empilement l'appelle une fois par
+  séquence.
 - ExifTool est-il trouvé sans réglage ? Lightroom n'hérite pas du `PATH` du shell : le plugin
   essaie `/usr/local/bin`, `/opt/homebrew/bin` et `/opt/local/bin`.
 - Le fichier d'arguments d'ExifTool, écrit dans le dossier temporaire, est-il bien lu ?
