@@ -241,6 +241,9 @@ aucun lien fonctionnel avec Piwigo, et un dossier autonome pourra être extrait 
 dépôt le jour de la diffusion. Le flux de release actuel ne produit qu'une archive ; il faudra
 décider si ce plugin est livré avec ou à part.
 
+Décision du 2026-12-14 : le plugin part dans son propre dépôt, `Gotcha26/lrc-hdr-bracketing`,
+historique compris. Il a sa propre numérotation, tirée du tag de release, et sa propre archive.
+
 ### Le plugin HDR Bracketing
 
 Le dossier `hdrBracketing.lrplugin`, à la racine du dépôt, contient la commande « Corriger les
@@ -251,7 +254,8 @@ EXIF des HDR » (Bibliothèque > Modules externes supplémentaires).
 - **ExifTool** est requis. Le plugin utilise celui du système, ou le chemin indiqué dans ses
   réglages (Gestionnaire de modules externes).
 - **Réglage** : « Corriger aussi la date de prise de vue », coché par défaut.
-- **Livraison** : le plugin n'est pas inclus dans l'archive produite par `release.yml`.
+- **Livraison** : chaque release `vX.Y.Z` de ce dépôt porte l'archive
+  `hdrBracketing-lrplugin-vX.Y.Z.zip`, construite par `release.yml`.
 - **Tests** : `luajit tests/lua/test_hdr_bracket.lua`, `luajit tests/lua/test_hdr_exiftool.lua`
   et `luajit tests/lua/test_hdr_keys.lua`, depuis la racine du dépôt. Ils couvrent le
   regroupement, les appels ExifTool et la lecture de la réponse d'`osascript` ; la commande

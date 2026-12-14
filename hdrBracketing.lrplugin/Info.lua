@@ -26,5 +26,6 @@ return {
             file = "SelectNextSequence.lua",
         },
     },
-    VERSION = { major=0, minor=1, revision=0 },
+    -- 0.0.0 marks a development build; release.yml injects the release tag version.
+    VERSION = { major=0, minor=0, revision=0 },
 }

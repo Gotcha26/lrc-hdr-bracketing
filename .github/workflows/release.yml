@@ -1,0 +1,73 @@
+# The GitHub release tag is the only place the plugin version is written.
+# On publication of a release vX.Y.Z, inject X.Y.Z into Info.lua (working copy only, nothing is
+# committed), check the Lua sources, run the tests, build the plugin zip and attach it to the release.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate tag
+        id: version
+        run: |
+          if ! [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Release tag '$TAG' must look like vX.Y.Z (no suffix)"
+            exit 1
+          fi
+          MA=$((10#${BASH_REMATCH[1]})); MI=$((10#${BASH_REMATCH[2]})); PA=$((10#${BASH_REMATCH[3]}))
+          if (( MA == 0 && MI == 0 && PA == 0 )); then
+            echo "::error::version 0.0.0 is reserved for development builds"
+            exit 1
+          fi
+          {
+            echo "major=$MA"
+            echo "minor=$MI"
+            echo "patch=$PA"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Inject version
+        env:
+          MA: ${{ steps.version.outputs.major }}
+          MI: ${{ steps.version.outputs.minor }}
+          PA: ${{ steps.version.outputs.patch }}
+        run: |
+          sed -i -E "s/VERSION = \{ major=0, minor=0, revision=0 \}/VERSION = { major=$MA, minor=$MI, revision=$PA }/" hdrBracketing.lrplugin/Info.lua
+          grep -qF "major=$MA, minor=$MI, revision=$PA" hdrBracketing.lrplugin/Info.lua \
+            || { echo "::error::version not injected in Info.lua"; exit 1; }
+          grep -n "major=" hdrBracketing.lrplugin/Info.lua
+
+      - name: Check Lua sources and tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq luajit
+          for f in hdrBracketing.lrplugin/*.lua; do
+            luajit -b "$f" "$RUNNER_TEMP/check.bc" || { echo "::error file=$f::Lua syntax error"; exit 1; }
+          done
+          for t in tests/lua/test_*.lua; do
+            luajit "$t" || { echo "::error file=$t::test failed"; exit 1; }
+          done
+
+      - name: Build zip
+        run: |
+          ZIP="hdrBracketing-lrplugin-$TAG.zip"
+          zip -rq "$ZIP" hdrBracketing.lrplugin -x '*/.DS_Store'
+          if unzip -Z1 "$ZIP" | grep -v '^hdrBracketing\.lrplugin/'; then
+            echo "::error::zip contains entries outside hdrBracketing.lrplugin/"
+            exit 1
+          fi
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+
+      - name: Attach zip to release
+        run: gh release upload "$TAG" "$ZIP" --clobber
