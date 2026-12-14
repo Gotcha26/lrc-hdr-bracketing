@@ -1,7 +1,9 @@
-# Fusion HDR : EXIF de la vue centrée et empilement des séquences
+# Fusion HDR : mesures et notes de conception
 
-État des connaissances au 2026-12-13. Ce document rassemble ce qui a été mesuré et décidé
-avant toute écriture de code. Il sert de référence aux issues liées.
+Ce document rassemble ce qui a été mesuré et décidé pour concevoir le plugin : ce que
+Lightroom écrit dans un DNG fusionné, comment reconnaître une séquence, ce que le SDK permet.
+Il sert de référence aux issues. Pour se servir du plugin, voir le
+[mode d'emploi](mode-emploi.md).
 
 ## Le besoin
 
@@ -193,7 +195,7 @@ pour la version 16. À confirmer dans la référence avant de bâtir dessus.
    `XMP-xmp:CreateDate`). La liste exacte reste à arrêter.
 5. Faire relire les métadonnées par Lightroom.
 
-Essai du 2026-12-13 sur des copies (détail dans l'issue #32) :
+Essai du 2026-12-13 sur des copies (détail dans l'issue #3) :
 
 - Un DNG corrigé avant import est lu correctement : vitesse, compensation et heure de la vue
   centrée s'affichent.
@@ -244,16 +246,15 @@ décider si ce plugin est livré avec ou à part.
 Décision du 2026-12-14 : le plugin part dans son propre dépôt, `Gotcha26/lrc-hdr-bracketing`,
 historique compris. Il a sa propre numérotation, tirée du tag de release, et sa propre archive.
 
+Décision du 2026-12-14 : ExifTool n'est pas livré avec le plugin. L'utilisateur l'installe à
+part, et le plugin le trouve sur le système ou au chemin indiqué dans ses réglages.
+
 ### Le plugin HDR Bracketing
 
-Le dossier `hdrBracketing.lrplugin`, à la racine du dépôt, contient la commande « Corriger les
-EXIF des HDR » (Bibliothèque > Modules externes supplémentaires).
+Le dossier `hdrBracketing.lrplugin`, à la racine du dépôt, contient les trois commandes.
+Installation, réglages et usage : voir le [README](../README.md) et le
+[mode d'emploi](mode-emploi.md). Ce qui suit consigne les choix de mise en œuvre.
 
-- **Installation** : Fichier > Gestionnaire de modules externes > Ajouter, puis choisir le
-  dossier `hdrBracketing.lrplugin`.
-- **ExifTool** est requis. Le plugin utilise celui du système, ou le chemin indiqué dans ses
-  réglages (Gestionnaire de modules externes).
-- **Réglage** : « Corriger aussi la date de prise de vue », coché par défaut.
 - **Livraison** : chaque release `vX.Y.Z` de ce dépôt porte l'archive
   `hdrBracketing-lrplugin-vX.Y.Z.zip`, construite par `release.yml`.
 - **Tests** : `luajit tests/lua/test_hdr_bracket.lua`, `luajit tests/lua/test_hdr_exiftool.lua`
@@ -289,7 +290,7 @@ appartient à un dossier) et aux vues qui ne sont pas encore dans une pile :
 Envoi du raccourci selon le système :
 
 - **Windows** : PowerShell active la fenêtre de Lightroom puis tape Ctrl+G.
-- **macOS** (issue #36) : `osascript` exécute `StackShortcut.applescript`, livré dans le
+- **macOS** (issue #5) : `osascript` exécute `StackShortcut.applescript`, livré dans le
   dossier du plugin. Le script passe par System Events : il met au premier plan le processus
   dont l'identifiant commence par `com.adobe.LightroomClassic`, puis tape Cmd+G. La première
   fois, macOS demande deux autorisations pour Lightroom : contrôler System Events
