@@ -252,8 +252,9 @@ EXIF des HDR » (Bibliothèque > Modules externes supplémentaires).
   réglages (Gestionnaire de modules externes).
 - **Réglage** : « Corriger aussi la date de prise de vue », coché par défaut.
 - **Livraison** : le plugin n'est pas inclus dans l'archive produite par `release.yml`.
-- **Tests** : `luajit tests/lua/test_hdr_bracket.lua` et `luajit tests/lua/test_hdr_exiftool.lua`,
-  depuis la racine du dépôt. Ils couvrent le regroupement et les appels ExifTool ; la commande
+- **Tests** : `luajit tests/lua/test_hdr_bracket.lua`, `luajit tests/lua/test_hdr_exiftool.lua`
+  et `luajit tests/lua/test_hdr_keys.lua`, depuis la racine du dépôt. Ils couvrent le
+  regroupement, les appels ExifTool et la lecture de la réponse d'`osascript` ; la commande
   elle-même ne se vérifie que dans Lightroom.
 
 - **Recherche des sources** : dans le dossier du DNG, puis dans tout le catalogue autour de la
@@ -274,13 +275,36 @@ appartient à un dossier) et aux vues qui ne sont pas encore dans une pile :
 
 - **« Empiler les séquences de bracketing »** : détecte toutes les séquences, puis pour chacune
   sélectionne ses vues avec la vue centrée comme photo active et envoie à Lightroom son
-  raccourci Ctrl+G. La vue centrée se retrouve en haut de la pile. Chaque pile est vérifiée
-  avant de passer à la suivante, et la commande s'arrête à la première qui ne s'est pas
-  formée. Windows seulement pour l'instant. Il ne faut toucher ni au clavier ni à la souris
-  pendant le traitement.
+  raccourci Ctrl+G (Cmd+G sous macOS). La vue centrée se retrouve en haut de la pile. Chaque
+  pile est vérifiée avant de passer à la suivante, et la commande s'arrête à la première qui
+  ne s'est pas formée. Il ne faut toucher ni au clavier ni à la souris pendant le traitement.
 - **« Sélectionner la séquence de bracketing suivante »** : sélectionne la prochaine séquence
-  non empilée, vue centrée active ; l'utilisateur empile lui-même avec Ctrl+G. Rien n'est
-  envoyé à Lightroom : c'est le socle sûr, valable sur tous les systèmes.
+  non empilée, vue centrée active ; l'utilisateur empile lui-même avec Ctrl+G (Cmd+G). Rien
+  n'est envoyé à Lightroom : c'est le socle sûr, valable sur tous les systèmes.
+
+Envoi du raccourci selon le système :
+
+- **Windows** : PowerShell active la fenêtre de Lightroom puis tape Ctrl+G.
+- **macOS** (issue #36) : `osascript` exécute `StackShortcut.applescript`, livré dans le
+  dossier du plugin. Le script passe par System Events : il met au premier plan le processus
+  dont l'identifiant commence par `com.adobe.LightroomClassic`, puis tape Cmd+G. La première
+  fois, macOS demande deux autorisations pour Lightroom : contrôler System Events
+  (Confidentialité et sécurité > Automatisation) et piloter l'ordinateur (> Accessibilité).
+  Un refus arrête la commande avant toute pile, avec un message qui indique le réglage à
+  activer. Le journal note la réponse brute d'`osascript`.
+
+Écrit sous Windows sans accès à un Mac : rien de la partie macOS n'a été essayé. Points à
+vérifier sur une vraie machine :
+
+- Cmd+G empile-t-il quelle que soit la langue de l'interface, et quelle que soit la
+  disposition du clavier (le script tape le caractère « g », pas une touche physique) ?
+- La photo active devient-elle le haut de la pile, comme sous Windows ?
+- L'identifiant `com.adobe.LightroomClassic…` est-il le bon, et les numéros d'erreur
+  reconnus comme refus (-1743 pour l'Automatisation ; -1719, -25211 et 1002 pour
+  l'Accessibilité) sont-ils bien ceux que renvoie le macOS testé ?
+- ExifTool est-il trouvé sans réglage ? Lightroom n'hérite pas du `PATH` du shell : le plugin
+  essaie `/usr/local/bin`, `/opt/homebrew/bin` et `/opt/local/bin`.
+- Le fichier d'arguments d'ExifTool, écrit dans le dossier temporaire, est-il bien lu ?
 
 Un DNG fusionné présent dans le dossier rejoint la pile de sa séquence et en prend le haut,
 comme Lightroom le fait après une fusion ; sans DNG, c'est la vue centrée qui est en haut. Le

@@ -5,7 +5,7 @@
     each one with its centre frame (median exposure) on top.
 
     The SDK cannot stack: for each sequence the command selects the frames, the centre frame
-    being the active photo, then sends Lightroom its Ctrl+G shortcut. The stack is checked
+    being the active photo, then sends Lightroom its Ctrl+G (Cmd+G) shortcut. The stack is checked
     before going on, and the command stops at the first one that did not form: a keystroke
     landing in the wrong place must not be repeated.
 ]]
@@ -46,7 +46,7 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
 
     if not Keys.isSupported() then
         LrDialogs.message(TITLE,
-            LOC "$$$/HdrBracketing/Stack/NotSupported=Automatic stacking is only available on Windows for now. Use \"Select next bracket sequence\", then stack with the Lightroom shortcut.",
+            LOC "$$$/HdrBracketing/Stack/NotSupported=Automatic stacking is only available on Windows and macOS. Use \"Select next bracket sequence\", then stack with the Lightroom shortcut.",
             "info")
         return
     end
@@ -89,7 +89,7 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
         return
     end
 
-    local stacked, failure = 0, nil
+    local stacked, failure, refusal = 0, nil, nil
     for i, sequence in ipairs(sequences) do
         if progress:isCanceled() then break end
         progress:setPortionComplete(i - 1, #sequences)
@@ -97,10 +97,14 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
 
         Sequences.select(sequence)
         LrTasks.sleep(SELECT_SETTLE_SECONDS)
-        local sent = Keys.sendStack()
+        local sent, why, output = Keys.sendStack()
         if not (sent and waitUntilStacked(sequence)) then
             failure = LrPathUtils.leafName(sequence.centre.path)
-            log:info(string.format("stack: stopped at %s (key sent: %s)", failure, tostring(sent)))
+            log:info(string.format("stack: stopped at %s (key sent: %s, reason: %s, output: %s)",
+                failure, tostring(sent), tostring(why), tostring(output)))
+            if why == "automation" or why == "accessibility" then
+                refusal = why
+            end
             break
         end
         stacked = stacked + 1
@@ -111,7 +115,13 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
         LOC("$$$/HdrBracketing/Stack/Done=Stacked: ^1 of ^2", stacked, #sequences),
         LOC("$$$/HdrBracketing/Stack/LeftOver=Bracketed frames left alone: ^1", leftOver),
     }
-    if failure then
+    if refusal == "automation" then
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = LOC "$$$/HdrBracketing/Stack/MacAutomation=macOS did not let Lightroom control System Events, so no shortcut was sent. Open System Settings > Privacy & Security > Automation, turn on System Events under Adobe Lightroom Classic, then run the command again."
+    elseif refusal == "accessibility" then
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = LOC "$$$/HdrBracketing/Stack/MacAccessibility=macOS did not let Lightroom type the stacking shortcut. Open System Settings > Privacy & Security > Accessibility, turn on Adobe Lightroom Classic (add it with + if it is not listed), then run the command again. If it still fails, restart Lightroom."
+    elseif failure then
         lines[#lines + 1] = ""
         lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/Stopped=Stopped at ^1: the stack did not form. Lightroom may have lost the keyboard focus. Check that photo, then run the command again.", failure)
     end
