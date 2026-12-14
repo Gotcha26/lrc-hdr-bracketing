@@ -203,9 +203,30 @@ local function originalName(photo)
     return nil
 end
 
-local function readRecords(exe, paths)
-    local _, output = ExifTool.run(exe, ExifTool.buildReadArgs(paths))
-    return ExifTool.parseTable(output), output
+-- ExifTool records, kept per path for the whole run: neighbouring DNGs share most of their
+-- candidate frames, which would otherwise be read again for every DNG (issue #35). Only the
+-- files not read yet go to ExifTool; a file without a record is asked again next time.
+-- Returns { [lower-case file name] = record } for the given paths (one file per name), and
+-- the ExifTool output ("" when everything was known).
+local function readRecords(exe, paths, cache)
+    cache.records = cache.records or {}
+    local known, missing = cache.records, {}
+    for _, path in ipairs(paths) do
+        if not known[path] then missing[#missing + 1] = path end
+    end
+    local output = ""
+    if #missing > 0 then
+        _, output = ExifTool.run(exe, ExifTool.buildReadArgs(missing))
+        local parsed = ExifTool.parseTable(output)
+        for _, path in ipairs(missing) do
+            known[path] = parsed[LrPathUtils.leafName(path):lower()]
+        end
+    end
+    local records = {}
+    for _, path in ipairs(paths) do
+        if known[path] then records[LrPathUtils.leafName(path):lower()] = known[path] end
+    end
+    return records, output, #missing
 end
 
 local function firstLine(text)
@@ -235,11 +256,19 @@ local function processDng(catalog, exe, fixDate, dng, cache)
         consider(catalogPhotosAround(catalog, dngTime, cache))
     end
 
-    local records, output = readRecords(exe, paths)
+    local started = LrDate.currentTime()
+    local records, output, readCount = readRecords(exe, paths, cache)
     local dngRecord = records[LrPathUtils.leafName(dng.path):lower()]
     if not dngRecord then
         return "error", "error", firstLine(output)
     end
+    local function elapsed()
+        local now = LrDate.currentTime()
+        local seconds = now - started
+        started = now
+        return seconds
+    end
+    local timing = string.format("read %d of %d file(s) %.2fs", readCount, #paths, elapsed())
 
     local frames, seenFrame = {}, {}
     for _, c in ipairs(candidates) do
@@ -250,10 +279,13 @@ local function processDng(catalog, exe, fixDate, dng, cache)
             and string.format("%.3f|%.6g", record.time, record.shutter)
         if key and not record.isMergedHdr and not seenFrame[key] then
             seenFrame[key] = true
-            record.id = c.photo
-            record.path = c.path
-            record.originalName = originalName(c.photo)
-            frames[#frames + 1] = record
+            -- A copy: the record itself stays in the cache, shared with the next DNGs.
+            local frame = {}
+            for k, v in pairs(record) do frame[k] = v end
+            frame.id = c.photo
+            frame.path = c.path
+            frame.originalName = originalName(c.photo)
+            frames[#frames + 1] = frame
         end
     end
 
@@ -266,6 +298,9 @@ local function processDng(catalog, exe, fixDate, dng, cache)
         log:info(string.format("    frame %s shutter=%s bias=%s time=%s autoBracket=%s original=%s",
             LrPathUtils.leafName(f.path), tostring(f.shutter), tostring(f.bias), tostring(f.time),
             tostring(f.autoBracket), tostring(f.originalName)))
+    end
+    if verdict.status ~= "fix" then
+        log:info("    timing: " .. timing)
     end
     if verdict.reason == "not_merged_hdr" then
         return "ignored" -- an ordinary DNG in the selection is not a problem to report
@@ -281,24 +316,34 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     if not saved then
         return "error", "error", tostring(saveError)
     end
-    if not waitForSave(dng.path, before) then
+    local confirmed = waitForSave(dng.path, before)
+    timing = timing .. string.format(", save %.2fs", elapsed())
+    if not confirmed then
+        log:info("    timing: " .. timing)
         return "skipped", "save_not_confirmed"
     end
 
-    -- 2. ExifTool copies the centre frame values into the DNG.
-    local exitCode, writeOutput = ExifTool.run(exe, ExifTool.buildWriteArgs(centre.path, dng.path, fixDate))
+    -- 2. ExifTool copies the centre frame values into the DNG and reads them back, in one run.
+    -- The file has changed: what the cache held about it is no longer true.
+    cache.records[dng.path] = nil
+    local exitCode, writeOutput = ExifTool.run(exe, ExifTool.buildWriteAndCheckArgs(centre.path, dng.path, fixDate))
+    timing = timing .. string.format(", write+check %.2fs", elapsed())
     if exitCode ~= 0 then
+        log:info("    timing: " .. timing)
         return "error", "error", firstLine(writeOutput)
     end
-    local check = readRecords(exe, { dng.path })[LrPathUtils.leafName(dng.path):lower()]
+    local check = ExifTool.parseTable(writeOutput)[LrPathUtils.leafName(dng.path):lower()]
     if not (check and check.shutter and check.bias
         and math.abs(Bracket.evDiff(check.shutter, centre.shutter)) < 0.05
         and math.abs(check.bias - centre.bias) < 0.01) then
+        log:info("    timing: " .. timing)
         return "error", "error", LOC "$$$/HdrBracketing/Error/NotWritten=the values read back from the file are not the expected ones"
     end
+    cache.records[dng.path] = check
 
     -- 3. The catalog takes the values of the file (Lightroom asks for confirmation).
     local read, readError = LrTasks.pcall(function() dng.photo:readMetadata() end)
+    log:info("    timing: " .. timing .. string.format(", readMetadata %.2fs", elapsed()))
     if not read then
         return "error", "error", tostring(readError)
     end
