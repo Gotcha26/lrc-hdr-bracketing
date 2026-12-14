@@ -68,6 +68,25 @@ check("no date when fixDate is false", w2:find("DateTimeOriginal", 1, true), nil
 check("refuses a non-DNG target", (pcall(ExifTool.buildWriteArgs, "C:\\p\\a.CR2", "C:\\p\\b.CR2", true)), false)
 check("accepts upper-case extension", (pcall(ExifTool.buildWriteArgs, "C:\\p\\a.CR2", "C:\\p\\b.DNG", true)), true)
 
+-- Write and check in one run: the write first, then a read of the DNG alone.
+local wc = ExifTool.buildWriteAndCheckArgs("C:\\p\\centre.CR2", "C:\\p\\x-HDR.dng", true)
+local wcText = table.concat(wc, "\n")
+local executeAt = 0
+for i, line in ipairs(wc) do if line == "-execute" then executeAt = i end end
+check("write and check: one -execute", select(2, wcText:gsub("\n%-execute\n", "")), 1)
+check("write and check: write before -execute", wcText:find("-overwrite_original", 1, true) < wcText:find("-execute", 1, true), true)
+check("write and check: charset again after -execute", wc[executeAt + 1], "-charset")
+check("write and check: read is tab separated", wcText:find("\n-T\n", 1, true) ~= nil, true)
+check("write and check: DNG read last", wc[#wc], "C:\\p\\x-HDR.dng")
+check("write and check: refuses a non-DNG target", (pcall(ExifTool.buildWriteAndCheckArgs, "C:\\p\\a.CR2", "C:\\p\\b.CR2", true)), false)
+-- Real output of ExifTool 13.33 for such a run: the write summary does not look like a record.
+local wcOut = "    1 image files updated\r\nx-HDR.dng\t0.003125\t8\t100\t-3\t2026:12:13 15:51:57.72\t2\t-\t-\tTrue\t783_8297.CR2\r\n"
+local wcRecords = ExifTool.parseTable(wcOut)
+check("write and check: DNG record parsed", (wcRecords["x-hdr.dng"] or {}).bias, -3)
+local count = 0
+for _ in pairs(wcRecords) do count = count + 1 end
+check("write and check: summary line ignored", count, 1)
+
 -- The Windows download is named "exiftool(-k).exe": it waits for a key press and would hang Lightroom.
 check("blocking build", ExifTool.isBlockingBuild("C:\\Tools\\exiftool(-k).exe"), true)
 check("regular build", ExifTool.isBlockingBuild("C:\\Tools\\exiftool.exe"), false)

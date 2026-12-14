@@ -1,7 +1,7 @@
 --[[
     ExifTool.lua - everything about the external ExifTool program.
 
-    buildReadArgs, parseTable, parseTime and buildWriteArgs are pure and covered by
+    buildReadArgs, parseTable, parseTime, buildWriteArgs and buildWriteAndCheckArgs are pure and covered by
     tests/lua/test_hdr_exiftool.lua. locate and run need Lightroom.
 
     Every call goes through a UTF-8 argument file (-@) with "-charset filename=utf8":
@@ -109,6 +109,15 @@ function ExifTool.buildWriteArgs(centrePath, dngPath, fixDate)
         for _, tag in ipairs(dateTags) do lines[#lines + 1] = tag end
     end
     lines[#lines + 1] = dngPath
+    return lines
+end
+
+-- The write, then a read of the DNG to check it, in one ExifTool run (-execute separates
+-- the two commands; the exit code is not 0 when either fails). Saves one start of ExifTool.
+function ExifTool.buildWriteAndCheckArgs(centrePath, dngPath, fixDate)
+    local lines = ExifTool.buildWriteArgs(centrePath, dngPath, fixDate)
+    lines[#lines + 1] = "-execute"
+    for _, line in ipairs(ExifTool.buildReadArgs({ dngPath })) do lines[#lines + 1] = line end
     return lines
 end
 
