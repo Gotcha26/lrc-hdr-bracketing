@@ -87,12 +87,11 @@ qui suivent l'ordre du travail :
 
 ```mermaid
 flowchart LR
-    A[Import des séquences] --> B["Empiler les séquences<br/>de bracketing"]
-    B --> C["Fusion HDR<br/>(à la main, pile par pile)"]
-    C --> D["Corriger les EXIF<br/>des HDR"]
-    D --> E["DNG à l'exposition<br/>de la vue centrée"]
-    B -. alternative manuelle .-> F["Sélectionner la séquence<br/>de bracketing suivante"]
-    F -. Ctrl+G / Cmd+G .-> C
+    A[Import] --> B["Empiler les<br/>séquences"]
+    B --> C["Fusion HDR<br/>à la main"]
+    C --> D["Corriger les EXIF<br/>→ vue centrée"]
+    A -. ou, une par une .-> F["Sélectionner la<br/>séquence suivante<br/>+ Ctrl+G"]
+    F -.-> C
 ```
 
 | Commande | Ce qu'elle fait |
