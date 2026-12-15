@@ -229,13 +229,18 @@ local function agreesWithCamera(frames, first, last)
 end
 
 -- Cuts a set of frames (a whole folder, in any order) into bracket sequences.
--- Returns sequences, leftOver: each sequence is { frames = <shooting order>, centre = frame },
--- leftOver counts the auto-bracket frames that could not be put in a trustworthy sequence.
+-- Returns sequences, leftOver, leftFrames: each sequence is { frames = <shooting order>,
+-- centre = frame }, leftOver counts the auto-bracket frames that could not be put in a
+-- trustworthy sequence, and leftFrames lists them, in shooting order.
 -- Frames that are not auto-bracket shots are simply ignored.
 function Bracket.findSequences(frames)
     local sorted = sortedByTime(frames)
-    local sequences, leftOver = {}, 0
+    local sequences, leftFrames = {}, {}
     local n, i = #sorted, 1
+
+    local function leave(first, last)
+        for k = first, last do leftFrames[#leftFrames + 1] = sorted[k] end
+    end
 
     local function keep(first, last)
         local group = {}
@@ -256,7 +261,7 @@ function Bracket.findSequences(frames)
                     keep(i, last)
                     i = last + 1
                 else
-                    leftOver = leftOver + 1
+                    leave(i, i)
                     i = i + 1
                 end
             else
@@ -270,13 +275,13 @@ function Bracket.findSequences(frames)
                     and validWindow(sorted, i, last, i, nil) and agreesWithCamera(sorted, i, last) then
                     keep(i, last)
                 else
-                    leftOver = leftOver + count
+                    leave(i, last)
                 end
                 i = last + 1
             end
         end
     end
-    return sequences, leftOver
+    return sequences, #leftFrames, leftFrames
 end
 
 -- Gives each merged HDR DNG to the sequence it was made from: sequence.merged lists them.
@@ -319,6 +324,15 @@ function Bracket.attachMerged(sequences, dngs)
         end
     end
     return orphans
+end
+
+-- Whether a file name is the one Lightroom gives to a merged HDR: "<name>-HDR.dng", or
+-- "<name>-HDR-2.dng" when the same photo was merged again. Case is ignored.
+-- Only used to find the DNGs to fix when nothing is selected: the EXIF (IsMergedHDR) has
+-- the last word, the name only spares ExifTool the reading of every other DNG.
+function Bracket.isMergedHdrName(name)
+    local lower = tostring(name or ""):lower()
+    return lower:match("%-hdr%.dng$") ~= nil or lower:match("%-hdr%-%d+%.dng$") ~= nil
 end
 
 local function skipped(reason)

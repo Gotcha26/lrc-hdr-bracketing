@@ -27,9 +27,14 @@ local READ_TAGS = {
     "-CanonCustom:AEBShotCount",
     "-XMP-aux:IsMergedHDR",
     "-XMP-xmpMM:PreservedFileName",
+    "-Canon:BracketMode#",
 }
 
+-- A frame is a bracket shot when the EXIF exposure mode says "Auto bracket", or when a Canon
+-- says its AEB was on: in Manual mode (M), Canon writes "Manual" as the exposure mode even
+-- during an AEB sequence, and only its BracketMode tells the frame apart from a single shot.
 local EXPOSURE_MODE_AUTO_BRACKET = 2
+local CANON_BRACKET_MODE_AEB = 1
 
 function ExifTool.buildReadArgs(paths)
     local lines = { "-charset", "filename=utf8", "-T" }
@@ -74,7 +79,8 @@ function ExifTool.parseTable(text)
                 iso = tonumber(value(fields[4])),
                 bias = tonumber(value(fields[5])),
                 time = ExifTool.parseTime(value(fields[6])),
-                autoBracket = tonumber(value(fields[7])) == EXPOSURE_MODE_AUTO_BRACKET,
+                autoBracket = tonumber(value(fields[7])) == EXPOSURE_MODE_AUTO_BRACKET
+                    or tonumber(value(fields[12])) == CANON_BRACKET_MODE_AEB,
                 aebValue = tonumber(value(fields[8])),
                 aebShotCount = tonumber((value(fields[9]) or ""):match("^(%d+)")),
                 isMergedHdr = (value(fields[10]) or ""):lower() == "true",

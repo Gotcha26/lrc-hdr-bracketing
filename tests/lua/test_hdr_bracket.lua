@@ -363,5 +363,48 @@ orphans = Bracket.attachMerged(seqs, { mergedOf(A, "between", { preservedName = 
 check("ambiguous by time: not attached", #seqs[1].merged + #seqs[2].merged, 0)
 check("ambiguous by time: counted", orphans, 1)
 
+-- The frames left over are listed, for the report.
+local _, leftCount, leftList = Bracket.findSequences(broken)
+check("left frames: listed", #leftList, leftCount)
+check("left frames: shooting order", leftList[1].time <= leftList[#leftList].time, true)
+
+-- Real sequence of 2026-12-15, Canon in Manual mode with AEB (7 frames, order 0, -, +): the
+-- frames are read as bracket shots from Canon:BracketMode (see test_hdr_exiftool.lua).
+-- A single 5 s shot comes 54 s before it.
+local manual = {}
+local manualSpec = {
+    { "783_8449.CR2", 5,      0, 82.54, nil, false },
+    { "783_8450.CR2", 0.5,    0, 136.60, 0,  true },
+    { "783_8451.CR2", 1 / 15, -3, 137.20, -3, true },
+    { "783_8452.CR2", 1 / 8,  -2, 137.35, -2, true },
+    { "783_8453.CR2", 1 / 4,  -1, 137.55, -1, true },
+    { "783_8454.CR2", 1,      1, 137.89, 1,  true },
+    { "783_8455.CR2", 2,      2, 139.10, 2,  true },
+    { "783_8456.CR2", 4,      3, 141.35, 3,  true },
+}
+for i, s in ipairs(manualSpec) do
+    manual[i] = { id = s[1], originalName = s[1], shutter = s[2], bias = s[3], time = s[4],
+        aebValue = s[5], autoBracket = s[6], aebShotCount = 7, aperture = 8, iso = 100 }
+end
+local manualDng = { isMergedHdr = true, preservedName = "783_8451.CR2", shutter = 1 / 15, bias = -3,
+    time = 141.35, aperture = 8, iso = 100 }
+local manualVerdict = Bracket.decide(manualDng, manual, { fixDate = true })
+check("manual mode: fixed", manualVerdict.status, "fix")
+check("manual mode: centre frame", manualVerdict.centre and manualVerdict.centre.originalName, "783_8450.CR2")
+local manualFound, manualLeft = Bracket.findSequences(manual)
+check("manual mode: stacked", centres(manualFound), "783_8450.CR2")
+check("manual mode: single shot not left over", manualLeft, 0)
+
+-- Names of merged HDR files, used to find them when nothing is selected.
+check("name: -HDR.dng", Bracket.isMergedHdrName("783_0412-HDR.dng"), true)
+check("name: case ignored", Bracket.isMergedHdrName("783_0412-hdr.DNG"), true)
+check("name: merged again", Bracket.isMergedHdrName("783_0412-HDR-2.dng"), true)
+check("name: plain DNG", Bracket.isMergedHdrName("783_0412.dng"), false)
+check("name: panorama", Bracket.isMergedHdrName("783_0412-Pano.dng"), false)
+check("name: HDR panorama", Bracket.isMergedHdrName("783_0412-HDR-Pano.dng"), false)
+check("name: not a DNG", Bracket.isMergedHdrName("783_0412-HDR.tif"), false)
+check("name: HDR inside the name only", Bracket.isMergedHdrName("HDR-783_0412.dng"), false)
+check("name: nil", Bracket.isMergedHdrName(nil), false)
+
 print(string.format("%d/%d passed", total - failures, total))
 if failures > 0 then os.exit(1) end

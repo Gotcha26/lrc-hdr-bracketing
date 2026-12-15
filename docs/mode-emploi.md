@@ -60,7 +60,9 @@ alors la pile de sa séquence, en haut. Et la correction des EXIF ne dépend pas
 
 Une séquence de bracketing, pour le plugin, c'est :
 
-- des vues marquées « Auto bracket » par le boîtier (mode d'exposition de l'EXIF standard) ;
+- des vues marquées « Auto bracket » par le boîtier (mode d'exposition de l'EXIF standard), ou,
+  chez Canon, prises avec le bracketing automatique (AEB) actif, y compris en mode Manuel (M),
+  où l'EXIF standard indique « Manuel » ;
 - de même ouverture et de même sensibilité ;
 - prises à la suite, sans pause plus longue que deux fois le temps de pose plus 5 secondes ;
 - en nombre impair, de 3 à 15 ;
@@ -115,7 +117,7 @@ raccourci. La barre de progression de Lightroom permet d'annuler entre deux séq
 | Ligne | Sens |
 | --- | --- |
 | **Empilées : X sur Y** | X piles formées sur les Y séquences trouvées. |
-| **Vues bracketées laissées telles quelles : N** | Vues « Auto bracket » qui n'ont pas trouvé place dans une séquence certaine, ou qui sont déjà empilées avec des photos étrangères à leur séquence. |
+| **Vues bracketées laissées telles quelles : N** | Vues bracketées qui n'ont pas trouvé place dans une séquence certaine, ou qui sont déjà empilées avec des photos étrangères à leur séquence. Le bilan les nomme une à une avec leur raison, « pas de séquence complète et certaine » ou « déjà empilée avec d'autres photos » ; au-delà de 12, la suite est dans le [journal](#le-journal). |
 | **Arrêt à *fichier* : la pile ne s'est pas formée** | Le plugin s'arrête à la première pile manquée, pour ne pas répéter une frappe égarée. Vérifier cette photo, puis relancer : les séquences déjà empilées sont ignorées. |
 
 ##### Les piles existantes
@@ -148,7 +150,7 @@ simplement pour garder la main.
 
 ## Corriger les EXIF des HDR
 
-Réécrit chaque DNG fusionné sélectionné avec les valeurs de la vue centrée de sa séquence :
+Réécrit chaque DNG fusionné, sélectionné ou trouvé par son nom, avec les valeurs de la vue centrée de sa séquence :
 
 | Champ | Ce que Lightroom y met | Après correction |
 | --- | --- | --- |
@@ -160,9 +162,17 @@ L'ouverture et la sensibilité sont les mêmes sur toute la séquence : rien à 
 
 ##### Avant de lancer
 
-- Dans la Bibliothèque, sélectionner les DNG fusionnés. Les autres photos de la sélection sont
-  ignorées sans gêne : seuls les DNG sont traités, et parmi eux seules les fusions HDR. Une
-  copie virtuelle compte pour son original.
+- Dans la Bibliothèque, choisir les DNG à corriger, de l'une de ces deux façons :
+  - **sans sélectionner de DNG** (rien de sélectionné, ou seulement des vues brutes) : le
+    plugin cherche lui-même les fichiers dont le nom se termine par `-HDR.dng` (ou
+    `-HDR-2.dng`, `-HDR-3.dng`…) dans les dossiers ou collections affichés, piles repliées
+    comprises. Il annonce le nombre trouvé et attend votre accord ;
+  - **en sélectionnant les DNG** : la sélection est prise telle quelle, quel que soit le nom des
+    fichiers. C'est la voie pour un DNG fusionné renommé. Les autres photos de la sélection
+    sont ignorées sans gêne.
+
+  Dans les deux cas, seules les fusions HDR sont traitées : le nom ne sert qu'à repérer les
+  candidats, les EXIF tranchent. Une copie virtuelle compte pour son original.
 - Les vues sources doivent être au catalogue. Elles peuvent être dans un autre dossier que le
   DNG, et même dans une pile repliée.
 - ExifTool doit être trouvé.
@@ -268,8 +278,11 @@ Le plugin écrit `HdrBracketing.log` dans le dossier des journaux de Lightroom :
   ou `~/Documents/LrClassicLogs/` (versions antérieures).
 
 Pour chaque DNG, il liste les vues candidates avec leur vitesse, leur correction d'exposition
-et leur heure, puis le verdict. Pour l'empilement, il note le nombre de séquences trouvées et,
-en cas d'arrêt, la réponse du système. C'est la pièce à joindre à une issue.
+et leur heure, puis le verdict. Pour l'empilement, il note le nombre de séquences trouvées,
+chaque vue bracketée laissée telle quelle avec sa raison (lignes `left alone:`, sans limite de
+nombre, contrairement au bilan) et, en cas d'arrêt, la réponse du système. Pour la recherche
+des `-HDR.dng`, il note ce que Lightroom considérait comme sélectionné et combien de fichiers
+ont été trouvés (lignes `fix:`). C'est la pièce à joindre à une issue.
 
 ---
 
@@ -278,7 +291,7 @@ en cas d'arrêt, la réponse du système. C'est la pièce à joindre à une issu
 | Message | Solution |
 | --- | --- |
 | ExifTool est introuvable. | Installer ExifTool, ou indiquer son chemin dans les [réglages](#réglages). Sous Windows, vérifier qu'il ne s'appelle plus `exiftool(-k).exe`. |
-| Aucune photo DNG sélectionnée. | Sélectionner les DNG fusionnés avant de lancer **Corriger les EXIF des HDR**. |
+| Aucun DNG dans la sélection, et aucune fusion HDR (fichier terminé par -HDR.dng) dans les dossiers affichés. | Afficher le dossier des DNG fusionnés, ou les sélectionner s'ils ont été renommés. |
 | L'empilement ne fonctionne que dans le module Bibliothèque. | Passer dans la Bibliothèque. |
 | Les piles appartiennent à un dossier… | Afficher un ou plusieurs dossiers dans le panneau Dossiers, pas une collection. |
 | Aucune séquence de bracketing à empiler. | Tout est déjà empilé, ou aucune séquence certaine n'a été trouvée : le nombre de vues laissées de côté est indiqué. |

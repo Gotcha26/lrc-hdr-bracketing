@@ -20,9 +20,12 @@ end
 
 -- Real output of ExifTool 13.33 for buildReadArgs, tab separated.
 local sample = table.concat({
-    "20261213-213216-0000001-HDR.dng\t0.005\t8\t8000\t-1\t2026:12:13 21:32:16.391\t2\t-\t-\tTrue\t783_8335.CR2",
-    "20261213-213216-0000001.CR2\t0.02\t8\t8000\t1\t2026:12:13 21:32:16.28\t2\t0\t7 shots\t-\t-",
-    "20261213-213216-0000005.CR2\t0.03333333333\t8\t8000\t1.666666667\t2026:12:13 21:32:16.71\t2\t0.666666666666667\t7 shots\t-\t-",
+    "20261213-213216-0000001-HDR.dng\t0.005\t8\t8000\t-1\t2026:12:13 21:32:16.391\t2\t-\t-\tTrue\t783_8335.CR2\t-",
+    "20261213-213216-0000001.CR2\t0.02\t8\t8000\t1\t2026:12:13 21:32:16.28\t2\t0\t7 shots\t-\t-\t1",
+    "20261213-213216-0000005.CR2\t0.03333333333\t8\t8000\t1.666666667\t2026:12:13 21:32:16.71\t2\t0.666666666666667\t7 shots\t-\t-\t1",
+    -- Real frames of 2026-12-15, Canon in Manual mode: ExposureMode 1, BracketMode 1 (AEB) or 0.
+    "20261215-155037-0000111.CR2\t0.06666666667\t8\t100\t-3\t2026:12:15 15:50:37.2\t1\t-3\t7 shots\t-\t-\t1",
+    "20261215-154942-0000109.CR2\t5\t8\t100\t0\t2026:12:15 15:49:42.54\t1\t0\t7 shots\t-\t-\t0",
 }, "\r\n") .. "\r\n"
 
 local t = ExifTool.parseTable(sample)
@@ -41,6 +44,8 @@ check("cr2 not merged", cr2.isMergedHdr, false)
 check("cr2 preserved absent", cr2.preservedName, nil)
 check("cr2 aperture", cr2.aperture, 8)
 check("cr2 iso", cr2.iso, 8000)
+check("manual mode, AEB on: bracket shot", (t["20261215-155037-0000111.cr2"] or {}).autoBracket, true)
+check("manual mode, AEB off: single shot", (t["20261215-154942-0000109.cr2"] or {}).autoBracket, false)
 
 -- parseTime: sub-seconds of any length, differences are exact
 local a = ExifTool.parseTime("2026:12:13 21:32:16.28")
@@ -50,7 +55,7 @@ check("day rollover",
     ExifTool.parseTime("2026:12:14 00:00:01") - ExifTool.parseTime("2026:12:13 23:59:59"), 2)
 check("no sub-seconds", ExifTool.parseTime("2026:12:13 21:32:16") ~= nil, true)
 check("missing time", ExifTool.parseTime("-"), nil)
-local other = ExifTool.parseTable((sample:gsub("\t2\t0\t7 shots", "\t0\t0\t7 shots")))
+local other = ExifTool.parseTable((sample:gsub("\t2\t0\t7 shots\t%-\t%-\t1", "\t0\t0\t7 shots\t-\t-\t0")))
 check("ExposureMode other than 2", (other["20261213-213216-0000001.cr2"] or {}).autoBracket, false)
 
 -- read args: charset first, one path per line, paths untouched (accents and spaces kept)
@@ -80,7 +85,7 @@ check("write and check: read is tab separated", wcText:find("\n-T\n", 1, true) ~
 check("write and check: DNG read last", wc[#wc], "C:\\p\\x-HDR.dng")
 check("write and check: refuses a non-DNG target", (pcall(ExifTool.buildWriteAndCheckArgs, "C:\\p\\a.CR2", "C:\\p\\b.CR2", true)), false)
 -- Real output of ExifTool 13.33 for such a run: the write summary does not look like a record.
-local wcOut = "    1 image files updated\r\nx-HDR.dng\t0.003125\t8\t100\t-3\t2026:12:13 15:51:57.72\t2\t-\t-\tTrue\t783_8297.CR2\r\n"
+local wcOut = "    1 image files updated\r\nx-HDR.dng\t0.003125\t8\t100\t-3\t2026:12:13 15:51:57.72\t2\t-\t-\tTrue\t783_8297.CR2\t-\r\n"
 local wcRecords = ExifTool.parseTable(wcOut)
 check("write and check: DNG record parsed", (wcRecords["x-hdr.dng"] or {}).bias, -3)
 local count = 0

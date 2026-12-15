@@ -145,6 +145,11 @@ Relevés sur 85 CR2 (1 photo isolée et 12 séquences de 7), découpage retrouv�
 | Ordre réglé sur le boîtier | `CanonCustom:AEBSequence` (`0,-,+`, `-,0,+`, `+,0,-`) | Canon |
 | Nombre de vues réglé sur le boîtier | `CanonCustom:AEBShotCount` (`7 shots`) | Canon |
 
+En mode Manuel (M), un Canon écrit `ExposureMode` = `Manual` (valeur 1) même pendant une
+séquence AEB : seul `Canon:BracketMode` = `AEB` distingue alors une vue bracketée d'une vue
+isolée (`BracketMode` = `Off`, valeur 0). Mesuré le 15/12/2026 sur deux séquences de 7 vues
+prises en M ; le plugin retient une vue quand l'un ou l'autre des deux champs l'indique.
+
 `AEBSequence` et `AEBShotCount` sont des réglages du boîtier : ils figurent aussi sur les photos
 isolées. Ils donnent la taille attendue d'une séquence et la position de la vue centrée, mais
 ne disent pas si une vue appartient à un bracketing.

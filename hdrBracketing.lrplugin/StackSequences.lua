@@ -70,14 +70,20 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
 
     local progress = LrProgressScope { title = TITLE, functionContext = context }
     progress:setCaption(LOC "$$$/HdrBracketing/Stack/Searching=Looking for bracket sequences...")
-    local sequences, leftOver = Sequences.find(folders, exe)
+    local sequences, leftOver, leftList = Sequences.find(folders, exe)
     log:info(string.format("stack: %d sequence(s), %d frame(s) left over", #sequences, leftOver))
+    local leftLines = Sequences.leftOverLines(leftList, log)
 
     if #sequences == 0 then
         progress:done()
-        LrDialogs.message(TITLE,
+        local lines = {
             LOC("$$$/HdrBracketing/Stack/None=No bracket sequence to stack. Bracketed frames left alone: ^1", leftOver),
-            "info")
+        }
+        if #leftLines > 0 then
+            lines[#lines + 1] = ""
+            for _, line in ipairs(leftLines) do lines[#lines + 1] = line end
+        end
+        LrDialogs.message(TITLE, table.concat(lines, "\n"), "info")
         return
     end
 
@@ -124,6 +130,10 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
     elseif failure then
         lines[#lines + 1] = ""
         lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/Stopped=Stopped at ^1: the stack did not form. Lightroom may have lost the keyboard focus. Check that photo, then run the command again.", failure)
+    end
+    if #leftLines > 0 then
+        lines[#lines + 1] = ""
+        for _, line in ipairs(leftLines) do lines[#lines + 1] = line end
     end
     LrDialogs.message(TITLE, table.concat(lines, "\n"), failure and "warning" or "info")
 end)

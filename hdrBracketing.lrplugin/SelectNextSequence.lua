@@ -9,11 +9,15 @@
 
 local LrDialogs = import "LrDialogs"
 local LrFunctionContext = import "LrFunctionContext"
+local LrLogger = import "LrLogger"
 local LrPrefs = import "LrPrefs"
 
 local ExifTool = require "ExifTool"
 local Keys = require "Keys"
 local Sequences = require "Sequences"
+
+local log = LrLogger("HdrBracketing")
+log:enable("logfile")
 
 local TITLE = LOC "$$$/HdrBracketing/Menu/SelectNext=Select next bracket sequence"
 
@@ -37,11 +41,17 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.SelectNextSequence", f
         return
     end
 
-    local sequences, leftOver = Sequences.find(folders, exe)
+    local sequences, leftOver, leftList = Sequences.find(folders, exe)
     if #sequences == 0 then
-        LrDialogs.message(TITLE,
+        local lines = {
             LOC("$$$/HdrBracketing/Stack/None=No bracket sequence to stack. Bracketed frames left alone: ^1", leftOver),
-            "info")
+        }
+        local leftLines = Sequences.leftOverLines(leftList, log)
+        if #leftLines > 0 then
+            lines[#lines + 1] = ""
+            for _, line in ipairs(leftLines) do lines[#lines + 1] = line end
+        end
+        LrDialogs.message(TITLE, table.concat(lines, "\n"), "info")
         return
     end
 

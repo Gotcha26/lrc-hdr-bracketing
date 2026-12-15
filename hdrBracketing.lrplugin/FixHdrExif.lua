@@ -96,14 +96,45 @@ local function hasMethod(photo, name)
     return ok and type(value) == "function"
 end
 
--- Unique DNG files of the selection (virtual copies share their master's file).
-local function selectedDngs(catalog)
-    local photos = catalog:getTargetPhotos()
+-- Every photo of the folders and collections shown, stacked ones included: a merged DNG
+-- often sits inside a collapsed stack, below its centre frame, and the filmstrip (what
+-- getTargetPhotos returns without a selection) only holds the top of each collapsed stack.
+-- Sources without photos of their own ("All Photographs"...) fall back to the filmstrip.
+local function photosShown(catalog)
+    local photos, fallback = {}, false
+    for _, source in ipairs(catalog:getActiveSources() or {}) do
+        local ok, list = LrTasks.pcall(function()
+            if type(source) == "table" and type(source.type) == "function" then
+                local kind = source:type()
+                if kind == "LrFolder" then return source:getPhotos(false) end
+                if kind == "LrCollection" then return source:getPhotos() end
+            end
+            return nil
+        end)
+        if ok and type(list) == "table" then
+            for _, photo in ipairs(list) do photos[#photos + 1] = photo end
+        else
+            fallback = true
+        end
+    end
+    if fallback or #photos == 0 then
+        for _, photo in ipairs(catalog:getMultipleSelectedOrAllPhotos()) do photos[#photos + 1] = photo end
+    end
+    return photos
+end
+
+-- Unique DNG files among some photos (virtual copies share their master's file), only those
+-- named like a merged HDR when byName is set.
+local function dngsOf(catalog, photos, byName)
+    if #photos == 0 then
+        return {}
+    end
     local meta = catalog:batchGetRawMetadata(photos, { "path", "fileFormat", "isVirtualCopy", "masterPhoto" })
     local seen, dngs = {}, {}
     for _, photo in ipairs(photos) do
         local m = meta[photo]
-        if m and m.fileFormat == "DNG" and m.path and not seen[m.path] then
+        if m and m.fileFormat == "DNG" and m.path and not seen[m.path]
+            and (not byName or Bracket.isMergedHdrName(LrPathUtils.leafName(m.path))) then
             -- Metadata is saved to and read from the file by the master photo, not by a copy.
             local master = (m.isVirtualCopy and m.masterPhoto) or photo
             seen[m.path] = true
@@ -111,6 +142,24 @@ local function selectedDngs(catalog)
         end
     end
     return dngs
+end
+
+-- DNG files to fix, and whether they were searched for. The DNGs of the selection are taken
+-- as they are. When nothing is selected, or the selection holds no DNG (only the frames of
+-- a stack, for instance), the merged HDRs shown are picked by their file name ("-HDR.dng").
+local function targetDngs(catalog)
+    local active = catalog:getTargetPhoto()
+    local targets = catalog:getTargetPhotos()
+    local dngs = active and dngsOf(catalog, targets, false) or {}
+    log:info(string.format("fix: active photo %s, %d target photo(s), %d DNG among them",
+        active and "set" or "none", #targets, #dngs))
+    if #dngs > 0 then
+        return dngs, false
+    end
+    local shown = photosShown(catalog)
+    dngs = dngsOf(catalog, shown, true)
+    log:info(string.format("fix: searched %d photo(s) shown, %d named like a merged HDR", #shown, #dngs))
+    return dngs, true
 end
 
 -- What is needed to pick candidates among some photos.
@@ -370,6 +419,8 @@ local function report(results)
     if #details > 0 then
         lines[#lines + 1] = ""
         for _, d in ipairs(details) do lines[#lines + 1] = d end
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = LOC "$$$/HdrBracketing/Report/SeeLog=The frames examined for each DNG are listed in HdrBracketing.log, in the Lightroom logs folder (LrClassicLogs)."
     end
     LrDialogs.message(TITLE, table.concat(lines, "\n"), (counts.error > 0) and "warning" or "info")
 end
@@ -381,9 +432,11 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.FixHdrExif", function(
     local prefs = LrPrefs.prefsForPlugin()
     local fixDate = prefs.fixDate ~= false
 
-    local dngs = selectedDngs(catalog)
+    local dngs, searched = targetDngs(catalog)
     if #dngs == 0 then
-        LrDialogs.message(TITLE, LOC "$$$/HdrBracketing/Message/NoDng=No DNG photo selected.", "info")
+        LrDialogs.message(TITLE,
+            LOC "$$$/HdrBracketing/Message/NoHdrFound=No DNG in the selection, and no merged HDR (file name ending in -HDR.dng) in the folders shown. Select the DNGs to fix, or show the folder that holds them.",
+            "info")
         return
     end
 
@@ -400,6 +453,16 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.FixHdrExif", function(
             LOC "$$$/HdrBracketing/Message/NoMethods=This version of Lightroom does not let a plug-in save or read metadata, so nothing was changed. Without these two steps the correction would create a metadata conflict.",
             "warning")
         return
+    end
+
+    -- The user did not point at these files: say what was found before writing to them.
+    if searched then
+        local go = LrDialogs.confirm(TITLE,
+            LOC("$$$/HdrBracketing/Message/FoundHdr=No DNG in the selection: ^1 merged HDR (file name ending in -HDR.dng) found in the folders shown, stacks included. Fix them?", #dngs),
+            LOC "$$$/HdrBracketing/Message/FixGo=Fix")
+        if go ~= "ok" then
+            return
+        end
     end
 
     if not prefs.readHintShown then

@@ -97,7 +97,7 @@ flowchart LR
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | **Empiler les séquences de bracketing** | Détecte les séquences des dossiers affichés et empile chacune, vue centrée en haut (ou le DNG fusionné s'il existe déjà). |
-| **Corriger les EXIF des HDR** | Pour chaque DNG fusionné sélectionné, retrouve sa séquence et y copie la vitesse, la correction d'exposition et, au choix, la date de la vue centrée. |
+| **Corriger les EXIF des HDR** | Pour chaque DNG fusionné, retrouve sa séquence et y copie la vitesse, la correction d'exposition et, au choix, la date de la vue centrée. Sans sélection, va chercher lui-même les `-HDR.dng` affichés. |
 | **Sélectionner la séquence de bracketing suivante** | Sélectionne la prochaine séquence non empilée, vue centrée active : il ne reste qu'à taper Ctrl+G (Cmd+G sous macOS). |
 
 **La vue centrée**, c'est l'exposition médiane de la séquence, pas « la vue à 0 IL ». Avec une
@@ -113,9 +113,24 @@ la vue du milieu, à +1, et écrit +1 dans le DNG.
 3. Lancer **Empiler les séquences de bracketing**, confirmer, puis ne plus toucher au clavier
    ni à la souris jusqu'au bilan.
 4. Fusionner les piles qui le méritent (Photo > Fusion de photos > HDR).
-5. Sélectionner les DNG fusionnés et lancer **Corriger les EXIF des HDR**. Lightroom demande de
+5. Lancer **Corriger les EXIF des HDR** sans sélectionner de DNG : le plugin trouve seul les
+   `-HDR.dng` du dossier, même rangés dans une pile repliée, et demande confirmation (voir
+   [Quels DNG sont corrigés ?](#quels-dng-sont-corrigés-)). Lightroom demande ensuite de
    confirmer la relecture des métadonnées : cocher « Ne plus afficher » évite une confirmation
    par photo.
+
+##### Quels DNG sont corrigés ?
+
+| Au lancement | DNG traités |
+| --- | --- |
+| **La sélection contient des DNG** | Les DNG de la sélection, quel que soit leur nom. C'est la voie pour un DNG fusionné que vous avez renommé. |
+| **Rien n'est sélectionné, ou la sélection ne contient aucun DNG** | Les DNG dont le nom se termine par **`-HDR.dng`** (ou `-HDR-2.dng`, `-HDR-3.dng`… pour une photo fusionnée plusieurs fois), dans les dossiers ou collections affichés, piles repliées comprises. Le plugin annonce combien il en a trouvé et attend votre accord avant d'écrire quoi que ce soit. |
+
+Le nom ne sert qu'à repérer les candidats : c'est le nom que Lightroom donne à toute fusion HDR,
+et le filtrer évite de faire lire par ExifTool chaque DNG du dossier. La décision finale revient
+toujours aux EXIF : un `-HDR.dng` qui n'est pas une fusion HDR est compté dans « Ignorés », et
+un DNG déjà corrigé dans « Déjà corrects ». Le motif n'est donc pas un réglage : il suit
+Lightroom, et un nom différent se traite par la sélection.
 
 Le détail de chaque commande, de ses bilans et de ses messages est dans le
 [mode d'emploi](docs/mode-emploi.md).
@@ -151,7 +166,9 @@ Si ExifTool n'est pas trouvé tout seul, indiquez son chemin dans les [réglages
 
 ## Réglages
 
-Dans Fichier > Gestionnaire de modules externes > HDR Bracketing, section **Réglages** :
+Dans Fichier > Gestionnaire de modules externes > HDR Bracketing. La section **À propos**
+résume ce que fait le plugin, donne sa version et ouvre le mode d'emploi, la page du projet ou
+les issues. La section **Réglages** :
 
 | Réglage | Par défaut | Rôle |
 | --- | :---: | --- |
@@ -174,7 +191,7 @@ lrc-hdr-bracketing/
 │   ├── ExifTool.lua               appels à ExifTool
 │   ├── Keys.lua                   envoi du raccourci d'empilement (Windows, macOS)
 │   ├── StackShortcut.applescript  raccourci d'empilement sous macOS
-│   ├── PluginInfoProvider.lua     réglages du Gestionnaire de modules externes
+│   ├── PluginInfoProvider.lua     page du Gestionnaire de modules externes (à propos, réglages)
 │   └── TranslatedStrings_fr.txt   interface en français
 ├── docs/
 │   ├── pourquoi-ce-plugin.md      le besoin, les mesures, les choix
@@ -207,6 +224,18 @@ luajit tests/lua/test_hdr_keys.lua
 Ils couvrent le découpage des séquences, les appels à ExifTool et la lecture de la réponse
 d'`osascript`. Les commandes elles-mêmes ne se vérifient que dans Lightroom.
 
+Pour essayer le code du dépôt sans le recopier, un lien vers le dossier du plugin dans le
+dossier des modules de Lightroom suffit (Windows, jonction, sans droits d'administrateur) :
+
+```powershell
+New-Item -ItemType Junction -Path "$env:APPDATA\Adobe\Lightroom\Modules\hdrBracketing.lrplugin" -Target "<dépôt>\hdrBracketing.lrplugin"
+```
+
+Après une modification du code Lua, **Recharger le module externe** (Gestionnaire de modules
+externes) suffit. Mais ce rechargement fait perdre les traductions : l'interface du plugin
+repasse en anglais jusqu'au prochain redémarrage de Lightroom. Après une modification de
+`TranslatedStrings_fr.txt`, ou pour vérifier les textes, redémarrer Lightroom.
+
 La seule source du numéro de version est le tag de release `vX.Y.Z` : `Info.lua` porte `0.0.0`
 dans le dépôt, et `release.yml` y injecte le numéro du tag, lance les contrôles et joint
 l'archive à la release.
@@ -218,7 +247,8 @@ l'archive à la release.
 **Quels boîtiers sont pris en charge ?**
 La détection s'appuie sur l'EXIF standard (mode d'exposition « Auto bracket », vitesse,
 ouverture, sensibilité, heure). Chez Canon, le nombre de vues et l'écart de chaque vue
-fournis par le boîtier rendent le découpage plus sûr. Seul un Canon EOS-1D X a été mesuré,
+fournis par le boîtier rendent le découpage plus sûr, et le bracketing est aussi reconnu en
+mode Manuel (M), où l'EXIF standard indique « Manuel » au lieu de « Auto bracket ». Seul un Canon EOS-1D X a été mesuré,
 dans ses trois ordres de séquence : les essais sur d'autres boîtiers sont
 [les bienvenus](https://github.com/Gotcha26/lrc-hdr-bracketing/issues/7).
 
@@ -230,7 +260,9 @@ Mac. macOS demandera deux autorisations la première fois ; le
 **Une séquence n'a pas été empilée, pourquoi ?**
 Elle était incomplète, ses vues ne formaient pas une séquence certaine, ou l'une d'elles était
 déjà dans une pile avec d'autres photos : cette pile vous appartient, le plugin n'y touche
-pas. Le bilan compte ces vues dans « Vues bracketées laissées telles quelles ».
+pas. Le bilan compte ces vues dans « Vues bracketées laissées telles quelles » et nomme chaque
+fichier avec sa raison ; au-delà de 12, la liste complète est dans le
+[journal](docs/mode-emploi.md#le-journal).
 
 **Faut-il que les vues sources soient dans le même dossier que le DNG ?**
 Non. La correction cherche d'abord dans le dossier du DNG, puis dans tout le catalogue autour
