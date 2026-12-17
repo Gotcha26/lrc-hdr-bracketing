@@ -92,10 +92,18 @@ local function stackState(sequence, stackOf)
     return complete and "done" or "todo"
 end
 
+local function pathsOf(frames)
+    local paths = {}
+    for i, f in ipairs(frames) do paths[i] = f.path end
+    return paths
+end
+
 -- Returns sequences, leftOver, leftList for the given folders.
 -- Each sequence is { frames, centre } as in Bracket.findSequences; frame.id is the LrPhoto.
--- leftList holds one { path, reason } per bracketed frame left alone, reason being
--- "uncertain" (no trustworthy sequence) or "foreign" (stacked with other photos).
+-- leftList holds one { paths, reason, expected, ev, needed } per series of bracketed frames
+-- left alone: reason is one of Bracket.findSequences' or "foreign" (stacked with other photos).
+-- When the series can be stacked anyway, sequence holds it, in the same form as sequences.
+-- A series already forming one stack is not listed.
 -- progress(done, total) is called between folders when given.
 function Sequences.find(folders, exe, progress)
     local catalog = LrApplication.activeCatalog()
@@ -138,20 +146,39 @@ function Sequences.find(folders, exe, progress)
                     end
                 end
             end
-            local found, left, leftFrames = Bracket.findSequences(frames)
-            for _, f in ipairs(leftFrames) do
-                leftList[#leftList + 1] = { path = f.path, reason = "uncertain" }
+            local found, left, _, leftSeries = Bracket.findSequences(frames)
+            -- The series left alone can be stacked anyway, and get their merged HDR too.
+            local all, forced = {}, {}
+            for _, s in ipairs(found) do all[#all + 1] = s end
+            for _, series in ipairs(leftSeries) do
+                if #series.frames > 1 then
+                    forced[series] = Bracket.forcedSequence(series.frames)
+                    all[#all + 1] = forced[series]
+                end
             end
-            Bracket.attachMerged(found, merged)
+            Bracket.attachMerged(all, merged)
+            for _, series in ipairs(leftSeries) do
+                local sequence, reason = forced[series], series.reason
+                local state = sequence and stackState(sequence, stackOf)
+                if state == "done" then
+                    -- Stacked anyway earlier, or by hand: nothing left to say.
+                    left = left - #series.frames
+                else
+                    if state == "foreign" then
+                        sequence, reason = nil, "foreign"
+                    end
+                    leftList[#leftList + 1] = { paths = pathsOf(series.frames), reason = reason,
+                        expected = series.expected, ev = series.ev, needed = series.needed,
+                        sequence = sequence }
+                end
+            end
             for _, s in ipairs(found) do
                 local state = stackState(s, stackOf)
                 if state == "todo" then
                     sequences[#sequences + 1] = s
                 elseif state == "foreign" then
                     left = left + #s.frames
-                    for _, f in ipairs(s.frames) do
-                        leftList[#leftList + 1] = { path = f.path, reason = "foreign" }
-                    end
+                    leftList[#leftList + 1] = { paths = pathsOf(s.frames), reason = "foreign" }
                 end
             end
             leftOver = leftOver + left
@@ -162,17 +189,48 @@ end
 
 local REPORT_MAX_LINES = 12
 
--- Report lines naming the frames left alone (at most REPORT_MAX_LINES), every one of them
--- going to the log. Empty when nothing was left alone.
-function Sequences.leftOverLines(leftList, log)
-    local reasons = {
+local function reasonText(item)
+    if item.reason == "capped" then
+        return LOC("$$$/HdrBracketing/Left/Capped=exposures not symmetric, shutter speed capped at 30 s (+^1 EV needed about ^2 s)",
+            math.floor(item.ev * 10 + 0.5) / 10, math.floor(item.needed + 0.5))
+    elseif item.reason == "count" and item.expected then
+        return LOC("$$$/HdrBracketing/Left/Count=^1 frame(s), the camera is set to ^2", #item.paths, item.expected)
+    elseif item.reason == "count" then
+        return LOC("$$$/HdrBracketing/Left/Incomplete=^1 frame(s), not a complete sequence", #item.paths)
+    end
+    local texts = {
+        asymmetric = LOC "$$$/HdrBracketing/Left/Asymmetric=exposures not symmetric around the middle one",
+        repeated = LOC "$$$/HdrBracketing/Left/Repeated=the same exposure appears twice",
+        gap = LOC "$$$/HdrBracketing/Left/Gap=pause too long between two frames",
+        settings = LOC "$$$/HdrBracketing/Left/Settings=aperture or ISO changed during the series",
+        aeb = LOC "$$$/HdrBracketing/Left/Aeb=the middle exposure is not at 0 EV",
+        order = LOC "$$$/HdrBracketing/Left/Order=unknown shooting order",
         uncertain = LOC "$$$/HdrBracketing/Left/Uncertain=no complete, certain sequence",
         foreign = LOC "$$$/HdrBracketing/Left/Foreign=already stacked with other photos",
     }
+    return texts[item.reason] or item.reason
+end
+
+-- One report line for a series left alone, and its file names.
+function Sequences.leftLine(item)
+    local names = {}
+    for k, path in ipairs(item.paths) do names[k] = LrPathUtils.leafName(path) end
+    local what = names[1]
+    if #names > 1 then
+        what = LOC("$$$/HdrBracketing/Left/Range=^1 to ^2 (^3 frames)", names[1], names[#names], #names)
+    end
+    return what .. LOC("$$$/HdrBracketing/Left/Line=: ^1", reasonText(item)), names
+end
+
+-- Report lines naming the series of frames left alone and why (at most REPORT_MAX_LINES); the
+-- log gets them all, with every file name. Empty when nothing was left alone.
+function Sequences.leftOverLines(leftList, log)
     local lines = {}
     for i, item in ipairs(leftList) do
-        local line = LrPathUtils.leafName(item.path) .. " : " .. (reasons[item.reason] or item.reason)
-        if log then log:info("left alone: " .. line) end
+        local line, names = Sequences.leftLine(item)
+        if log then
+            log:info("left alone: " .. line .. " [" .. table.concat(names, ", ") .. "]")
+        end
         if i <= REPORT_MAX_LINES then lines[#lines + 1] = line end
     end
     if #leftList > REPORT_MAX_LINES then

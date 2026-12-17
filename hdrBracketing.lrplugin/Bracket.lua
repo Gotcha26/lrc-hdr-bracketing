@@ -21,6 +21,8 @@ local SAME_EXPOSURE_EV = 0.15   -- two shutter speeds closer than this are the s
 local SYMMETRY_EV = 0.34        -- tolerance on the symmetry of a sequence around its median
 local MAX_GAP_SECONDS = 5       -- pause allowed between two frames, on top of the exposure
 local ANCHOR_WINDOW_SECONDS = 60
+local SERIES_PAUSE_SECONDS = 60 -- report only: frames left over closer than this are one series
+local CAPPED_SECONDS = 29.9     -- longest shutter speed outside Bulb mode
 local MIN_FRAMES, MAX_FRAMES = 3, 15
 
 function Bracket.evDiff(a, b)
@@ -91,7 +93,8 @@ local function medianOf(frames, first, last)
     local sorted = {}
     for i = first, last do sorted[#sorted + 1] = frames[i] end
     table.sort(sorted, function(x, y) return x.shutter < y.shutter end)
-    return sorted[(#sorted + 1) / 2], sorted
+    -- Lower median: a left over series stacked anyway may hold an even number of frames.
+    return sorted[math.floor((#sorted + 1) / 2)], sorted
 end
 
 local function strictlyMonotonic(frames, first, last)
@@ -105,7 +108,7 @@ end
 
 -- role: "darkest" (frames[index] must be the darkest of the window)
 --    or "centre"  (frames[index] must be its median).
-local function validWindow(frames, first, last, index, role)
+local function validWindow(frames, first, last, index, role, allowCapped)
     local reference = frames[index]
     for i = first, last do
         local f = frames[i]
@@ -134,7 +137,8 @@ local function validWindow(frames, first, last, index, role)
     for k = 1, (n - 1) / 2 do
         local low = Bracket.evDiff(sorted[k].shutter, median.shutter)
         local high = Bracket.evDiff(sorted[n + 1 - k].shutter, median.shutter)
-        if math.abs(low + high) > SYMMETRY_EV then
+        local capped = allowCapped and sorted[n + 1 - k].shutter >= CAPPED_SECONDS and high < -low
+        if math.abs(low + high) > SYMMETRY_EV and not capped then
             return false
         end
     end
@@ -159,11 +163,11 @@ local function bounded(frames, first, last)
     return true
 end
 
-local function uniqueWindow(frames, index, size, role, mustBeBounded)
+local function uniqueWindow(frames, index, size, role, mustBeBounded, allowCapped)
     local n, found = #frames, nil
     for first = math.max(1, index - size + 1), math.min(index, n - size + 1) do
         local last = first + size - 1
-        if validWindow(frames, first, last, index, role)
+        if validWindow(frames, first, last, index, role, allowCapped)
             and (not mustBeBounded or bounded(frames, first, last)) then
             if found then
                 return nil, "ambiguous"
@@ -195,6 +199,10 @@ function Bracket.findGroup(frames, index, role)
 
     for _, size in ipairs(sizes) do
         local first, reason = uniqueWindow(frames, index, size, role, mustBeBounded)
+        -- The camera gives the sequence length: its +EV frames may have stopped at 30 s.
+        if not (first or reason or mustBeBounded) then
+            first, reason = uniqueWindow(frames, index, size, role, false, true)
+        end
         if reason then
             return nil, reason
         end
@@ -209,6 +217,17 @@ end
 
 function Bracket.centre(group)
     return (medianOf(group, 1, #group))
+end
+
+-- A left over series the user may stack anyway: on top, the frame the camera gives as centred
+-- (AEB value 0), else the median exposure.
+function Bracket.forcedSequence(frames)
+    for _, f in ipairs(frames) do
+        if f.aebValue and math.abs(f.aebValue) <= 0.01 then
+            return { frames = frames, centre = f }
+        end
+    end
+    return { frames = frames, centre = Bracket.centre(frames) }
 end
 
 local function knownShotCount(frame)
@@ -228,10 +247,84 @@ local function agreesWithCamera(frames, first, last)
     return not (centre.aebValue and math.abs(centre.aebValue) > 0.01)
 end
 
+-- Why a series of left over frames (shooting order) is not a sequence: the first cause found,
+-- from the most basic one. Only explains, never decides what gets stacked.
+local function diagnose(series)
+    local n, first = #series, series[1]
+    local expected
+    for _, f in ipairs(series) do expected = expected or knownShotCount(f) end
+
+    for i = 2, n do
+        if not sameSettings(series[i], first) then return { reason = "settings" } end
+    end
+    for i = 2, n do
+        if not follows(series[i - 1], series[i]) then return { reason = "gap" } end
+    end
+    if expected and n ~= expected then
+        return { reason = "count", expected = expected }
+    end
+    for i = 2, n do
+        for j = 1, i - 1 do
+            if sameExposure(series[i].shutter, series[j].shutter) then return { reason = "repeated" } end
+        end
+    end
+    if n % 2 == 0 or n < MIN_FRAMES or n > MAX_FRAMES then
+        return { reason = "count" }
+    end
+
+    local centre, sorted = medianOf(series, 1, n)
+    if centre.aebValue and math.abs(centre.aebValue) > 0.01 then
+        return { reason = "aeb" }
+    end
+    for k = 1, (n - 1) / 2 do
+        local low = Bracket.evDiff(sorted[k].shutter, centre.shutter)
+        local high = Bracket.evDiff(sorted[n + 1 - k].shutter, centre.shutter)
+        if math.abs(low + high) > SYMMETRY_EV then
+            if sorted[n + 1 - k].shutter >= CAPPED_SECONDS and high < -low then
+                return { reason = "capped", ev = -low, needed = centre.shutter * 2 ^ -low }
+            end
+            return { reason = "asymmetric" }
+        end
+    end
+    if not (strictlyMonotonic(series, 1, n)
+        or (first == centre and strictlyMonotonic(series, 2, n))) then
+        return { reason = "order" }
+    end
+    return { reason = "uncertain" }
+end
+
+-- Groups the left over frames into series and says why each one was left: frames next to each
+-- other in the folder and shot less than SERIES_PAUSE_SECONDS apart belong to one series.
+local function explain(sorted, isLeft)
+    local result, series = {}, {}
+    local function close()
+        if #series > 0 then
+            local entry = diagnose(series)
+            entry.frames = series
+            result[#result + 1] = entry
+            series = {}
+        end
+    end
+    for _, f in ipairs(sorted) do
+        if isLeft[f] then
+            local previous = series[#series]
+            if previous and f.time - previous.time > 2 * previous.shutter + SERIES_PAUSE_SECONDS then
+                close()
+            end
+            series[#series + 1] = f
+        elseif f.autoBracket then
+            close()
+        end
+    end
+    close()
+    return result
+end
+
 -- Cuts a set of frames (a whole folder, in any order) into bracket sequences.
--- Returns sequences, leftOver, leftFrames: each sequence is { frames = <shooting order>,
--- centre = frame }, leftOver counts the auto-bracket frames that could not be put in a
--- trustworthy sequence, and leftFrames lists them, in shooting order.
+-- Returns sequences, leftOver, leftFrames, leftSeries: each sequence is { frames = <shooting
+-- order>, centre = frame }, leftOver counts the auto-bracket frames that could not be put in a
+-- trustworthy sequence, leftFrames lists them, in shooting order, and leftSeries groups them as
+-- { frames, reason, expected, ev, needed } (the last three depend on the reason).
 -- Frames that are not auto-bracket shots are simply ignored.
 function Bracket.findSequences(frames)
     local sorted = sortedByTime(frames)
@@ -281,7 +374,9 @@ function Bracket.findSequences(frames)
             end
         end
     end
-    return sequences, #leftFrames, leftFrames
+    local isLeft = {}
+    for _, f in ipairs(leftFrames) do isLeft[f] = true end
+    return sequences, #leftFrames, leftFrames, explain(sorted, isLeft)
 end
 
 -- Gives each merged HDR DNG to the sequence it was made from: sequence.merged lists them.

@@ -261,8 +261,8 @@ Mac. macOS demandera deux autorisations la première fois ; le
 Elle était incomplète, ses vues ne formaient pas une séquence certaine, ou l'une d'elles était
 déjà dans une pile avec d'autres photos : cette pile vous appartient, le plugin n'y touche
 pas. Le bilan compte ces vues dans « Vues bracketées laissées telles quelles » et nomme chaque
-fichier avec sa raison ; au-delà de 12, la liste complète est dans le
-[journal](docs/mode-emploi.md#le-journal).
+série avec [sa raison](docs/mode-emploi.md#pourquoi-une-série-est-laissée-de-côté) ; la liste
+complète des fichiers est dans le [journal](docs/mode-emploi.md#le-journal).
 
 **Faut-il que les vues sources soient dans le même dossier que le DNG ?**
 Non. La correction cherche d'abord dans le dossier du DNG, puis dans tout le catalogue autour

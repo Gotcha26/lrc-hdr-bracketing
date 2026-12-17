@@ -117,8 +117,41 @@ raccourci. La barre de progression de Lightroom permet d'annuler entre deux séq
 | Ligne | Sens |
 | --- | --- |
 | **Empilées : X sur Y** | X piles formées sur les Y séquences trouvées. |
-| **Vues bracketées laissées telles quelles : N** | Vues bracketées qui n'ont pas trouvé place dans une séquence certaine, ou qui sont déjà empilées avec des photos étrangères à leur séquence. Le bilan les nomme une à une avec leur raison, « pas de séquence complète et certaine » ou « déjà empilée avec d'autres photos » ; au-delà de 12, la suite est dans le [journal](#le-journal). |
+| **Vues bracketées laissées telles quelles : N** | Vues bracketées qui n'ont pas trouvé place dans une séquence certaine, ou qui sont déjà empilées avec des photos étrangères à leur séquence. Le bilan les regroupe par série, avec [sa raison](#pourquoi-une-série-est-laissée-de-côté) ; au-delà de 12 séries, la suite est dans le [journal](#le-journal). |
 | **Arrêt à *fichier* : la pile ne s'est pas formée** | Le plugin s'arrête à la première pile manquée, pour ne pas répéter une frappe égarée. Vérifier cette photo, puis relancer : les séquences déjà empilées sont ignorées. |
+
+##### Pourquoi une série est laissée de côté
+
+Chaque ligne du bilan nomme la première et la dernière vue de la série, puis la première cause
+rencontrée. Des vues séparées de plus d'une minute forment des séries distinctes.
+
+| Raison | Sens |
+| --- | --- |
+| expositions non symétriques, pose plafonnée à 30 s | Le boîtier ne dépasse pas 30 s hors mode Bulb : la vue la plus claire a reçu moins que demandé. Raccourcir la pose centrale (8 s au plus pour ±2 EV). |
+| expositions non symétriques autour de la vue centrale | Les vues sombres et claires ne s'écartent pas autant de la vue centrale. |
+| N vue(s), le boîtier est réglé sur M | Une vue manque, ou il y en a en trop. |
+| N vue(s), pas une séquence complète | Le boîtier ne dit pas combien de vues attendre, et leur nombre ne forme pas une séquence. |
+| même exposition présente deux fois | Deux séquences se chevauchent, ou un réglage n'a pas varié. |
+| pause trop longue entre deux vues | La rafale a été interrompue. |
+| ouverture ou ISO modifiés en cours de série | Seule la vitesse doit varier. |
+| la vue centrale n'est pas à 0 EV | L'exposition médiane n'est pas celle que le boîtier donne pour centrale. |
+| ordre de prise de vue inconnu | Ni −,0,+, ni +,0,−, ni la vue centrale d'abord. |
+| déjà empilée avec d'autres photos | Cette pile est la vôtre. |
+| pas de séquence complète et certaine | Aucune des causes ci-dessus n'a été identifiée. |
+
+##### Empiler quand même
+
+Après le bilan, la commande « Empiler » propose d'empiler chaque série laissée de côté, une
+question par série : **Empiler quand même**, **Série suivante** ou **Fermer**. La vue que le
+boîtier donne pour centrée (sinon l'exposition médiane) passe en haut, et le DNG fusionné par
+dessus s'il existe. Une série empilée ainsi n'est plus signalée ensuite.
+
+La question n'est pas posée pour une vue isolée, ni pour une série dont une vue est empilée avec
+d'autres photos.
+
+La correction des EXIF accepte aussi la série dont le seul défaut est la limite de 30 s, quand
+le boîtier indique le nombre de vues et que la série est complète. Les autres séries
+asymétriques restent telles quelles.
 
 ##### Les piles existantes
 
@@ -279,7 +312,7 @@ Le plugin écrit `HdrBracketing.log` dans le dossier des journaux de Lightroom :
 
 Pour chaque DNG, il liste les vues candidates avec leur vitesse, leur correction d'exposition
 et leur heure, puis le verdict. Pour l'empilement, il note le nombre de séquences trouvées,
-chaque vue bracketée laissée telle quelle avec sa raison (lignes `left alone:`, sans limite de
+chaque série de vues laissée telle quelle avec sa raison et tous ses fichiers (lignes `left alone:`, sans limite de
 nombre, contrairement au bilan) et, en cas d'arrêt, la réponse du système. Pour la recherche
 des `-HDR.dng`, il note ce que Lightroom considérait comme sélectionné et combien de fichiers
 ont été trouvés (lignes `fix:`). C'est la pièce à joindre à une issue.

@@ -368,6 +368,97 @@ local _, leftCount, leftList = Bracket.findSequences(broken)
 check("left frames: listed", #leftList, leftCount)
 check("left frames: shooting order", leftList[1].time <= leftList[#leftList].time, true)
 
+-- Why the frames were left over, one entry per series, for the report ----------------
+
+local function seriesOf(frames)
+    local _, _, _, series = Bracket.findSequences(frames)
+    return series or {}
+end
+
+local function reasonsOf(frames)
+    local out = {}
+    for i, s in ipairs(seriesOf(frames)) do out[i] = s.reason .. ":" .. #s.frames end
+    return table.concat(out, " ")
+end
+
+-- Real sequence of 2026-12-15 (order 0, -, +): the +2 EV frame needed 40 s, the camera stops at 30 s.
+local function capped(longest)
+    local shutters = { 10, 2.5, 4, 6, 15, 25, longest }
+    local times = { 0, 10.95, 13.8, 18.12, 24.68, 41.46, 67.25 }
+    local aeb = { 0, -2, -1.3333, -0.6667, 0.6667, 1.3333, 2 }
+    local frames = {}
+    for i = 1, 7 do
+        frames[i] = { id = i, time = times[i], shutter = shutters[i], aperture = 9, iso = 100,
+            autoBracket = true, aebValue = aeb[i], aebShotCount = 7 }
+    end
+    return frames
+end
+
+check("why: capped at 30 s", reasonsOf(capped(30)), "capped:7")
+local cappedSeries = seriesOf(capped(30))[1] or {}
+check("why: capped, EV asked", cappedSeries.ev and math.floor(cappedSeries.ev * 10 + 0.5) / 10, 2)
+check("why: capped, seconds needed", cappedSeries.needed and math.floor(cappedSeries.needed + 0.5), 40)
+check("why: asymmetric below the cap", reasonsOf(capped(20)), "asymmetric:7")
+
+check("why: nothing left, no series", reasonsOf(copy(B).frames), "")
+check("why: deleted frame", reasonsOf(without(A, 5).frames), "count:6")
+check("why: deleted frame, frames expected", (seriesOf(without(A, 5).frames)[1] or {}).expected, 7)
+check("why: aperture changed", reasonsOf(withFrame(A, 4, { aperture = 8 }).frames), "settings:7")
+check("why: ISO changed", reasonsOf(withFrame(A, 4, { iso = 400 }).frames), "settings:7")
+local paused = copy(A)
+for i = 5, 7 do paused.frames[i].time = paused.frames[i].time + 20 end
+check("why: pause too long", reasonsOf(paused.frames), "gap:7")
+check("why: same exposure twice", reasonsOf(withFrame(A, 4, { shutter = 0.0004 }).frames), "repeated:7")
+check("why: centre not at 0 EV", reasonsOf(withFrame(A, 1, { aebValue = 1 }).frames), "aeb:7")
+local swapped = copy(A)
+swapped.frames[3].shutter, swapped.frames[4].shutter = swapped.frames[4].shutter, swapped.frames[3].shutter
+check("why: unknown shooting order", reasonsOf(swapped.frames), "order:7")
+check("why: series far apart stay apart",
+    reasonsOf(framesOf(without(A, 5), shifted(without(A, 5), 600, "784_"))), "count:6 count:6")
+check("why: a kept sequence separates two series",
+    reasonsOf(framesOf(without(A, 5), shifted(A, 3.0, "784_"), shifted(without(A, 5), 6.0, "785_"))),
+    "count:6 count:6")
+check("why: no canon fields, two sequences glued",
+    reasonsOf(stripCanon(concat(B, shifted(B, 3.0, "784_"))).frames), "repeated:14")
+
+-- The EXIF correction accepts a series whose only fault is the 30 s limit ------------
+
+local function cappedDng(fields)
+    local dng = { isMergedHdr = true, preservedName = "cap_2.CR2", shutter = 2.5, bias = -2,
+        time = 67.25, aperture = 9, iso = 100 }
+    for k, v in pairs(fields or {}) do dng[k] = v end
+    return dng
+end
+
+local function cappedShoot(longest, start, prefix)
+    local frames = capped(longest)
+    local biases = { 0, -2, -1.3333, -0.6667, 0.6667, 1.3333, 2 }
+    for i, f in ipairs(frames) do
+        f.bias = biases[i]
+        f.time = f.time + (start or 0)
+        f.originalName = string.format("%s_%d.CR2", prefix or "cap", i)
+    end
+    return frames
+end
+
+local verdict = Bracket.decide(cappedDng(), cappedShoot(30), { fixDate = true })
+check("capped fix: status", verdict.status, "fix")
+check("capped fix: centre frame", verdict.centre and verdict.centre.originalName, "cap_1.CR2")
+check("capped fix: rerun on the corrected DNG",
+    Bracket.decide(cappedDng({ shutter = 10, bias = 0, time = 0 }), cappedShoot(30), { fixDate = true }).status,
+    "already_correct")
+check("capped fix: same asymmetry below the limit is refused",
+    Bracket.decide(cappedDng(), cappedShoot(20), { fixDate = true }).status, "skipped")
+local noCount = cappedShoot(30)
+for _, f in ipairs(noCount) do f.aebShotCount = nil end
+check("capped fix: needs the camera frame count",
+    Bracket.decide(cappedDng(), noCount, { fixDate = true }).status, "skipped")
+local missing = cappedShoot(30)
+table.remove(missing, 4)
+check("capped fix: a missing frame is still refused",
+    Bracket.decide(cappedDng(), missing, { fixDate = true }).status, "skipped")
+check("capped fix: stacking still asks", #(Bracket.findSequences(cappedShoot(30))), 0)
+
 -- Real sequence of 2026-12-15, Canon in Manual mode with AEB (7 frames, order 0, -, +): the
 -- frames are read as bracket shots from Canon:BracketMode (see test_hdr_exiftool.lua).
 -- A single 5 s shot comes 54 s before it.
