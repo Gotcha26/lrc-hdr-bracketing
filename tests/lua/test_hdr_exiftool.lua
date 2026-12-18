@@ -123,9 +123,9 @@ check("unwritable temp: message names the folder",
 check("not found: usual message",
     LiveExifTool.missingMessage(nil):find("not found", 1, true) ~= nil, true)
 
--- Every text of ExifTool.lua and of the settings has its French translation.
+-- Every text of ExifTool.lua, of the EXIF fix and of the settings has its French translation.
 local french = assert(io.open("hdrBracketing.lrplugin/TranslatedStrings_fr.txt", "rb")):read("*a")
-for _, file in ipairs({ "ExifTool.lua", "PluginInfoProvider.lua" }) do
+for _, file in ipairs({ "ExifTool.lua", "FixHdrExif.lua", "PluginInfoProvider.lua" }) do
     local source = assert(io.open("hdrBracketing.lrplugin/" .. file, "rb")):read("*a")
     for key in source:gmatch("(%$%$%$/[%w/]+)=") do
         check("french " .. key, french:find('"' .. key .. "=", 1, true) ~= nil, true)

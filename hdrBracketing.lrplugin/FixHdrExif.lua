@@ -432,26 +432,45 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     -- 2. ExifTool copies the centre frame values into the DNG and reads them back, in one run.
     -- The file has changed: what the cache held about it is no longer true.
     cache.records[dng.path] = nil
+    local beforeWrite = modificationDate(dng.path)
     local exitCode, writeOutput = ExifTool.run(exe, ExifTool.buildWriteAndCheckArgs(centre.path, dng.path, fixDate))
     timing = timing .. string.format(", write+check %.2fs", elapsed())
+    -- With -overwrite_original, a write that fails leaves the file as it was. Exit code 0 means
+    -- the write went through even when the check below fails.
+    local written = exitCode == 0 or modificationDate(dng.path) ~= beforeWrite
+    local failure
     if exitCode ~= 0 then
-        log:info("    timing: " .. timing)
-        return "error", "error", firstLine(writeOutput), captioned
+        failure = firstLine(writeOutput)
+    else
+        local check = ExifTool.parseTable(writeOutput)[LrPathUtils.leafName(dng.path):lower()]
+        if check and check.shutter and check.bias
+            and math.abs(Bracket.evDiff(check.shutter, centre.shutter)) < 0.05
+            and math.abs(check.bias - centre.bias) < 0.01 then
+            cache.records[dng.path] = check
+        else
+            failure = LOC "$$$/HdrBracketing/Error/NotWritten=the values read back from the file are not the expected ones"
+        end
     end
-    local check = ExifTool.parseTable(writeOutput)[LrPathUtils.leafName(dng.path):lower()]
-    if not (check and check.shutter and check.bias
-        and math.abs(Bracket.evDiff(check.shutter, centre.shutter)) < 0.05
-        and math.abs(check.bias - centre.bias) < 0.01) then
+    if failure and not written then
         log:info("    timing: " .. timing)
-        return "error", "error", LOC "$$$/HdrBracketing/Error/NotWritten=the values read back from the file are not the expected ones", captioned
+        return "error", "error", failure, captioned
     end
-    cache.records[dng.path] = check
 
-    -- 3. The catalog takes the values of the file (Lightroom asks for confirmation).
+    -- 3. The catalog takes the values of the file (Lightroom asks for confirmation). Also done
+    -- when the check failed: the file has changed, and a catalog left behind it would show the
+    -- DNG as "metadata changed on disk".
     local read, readError = LrTasks.pcall(function() dng.photo:readMetadata() end)
     log:info("    timing: " .. timing .. string.format(", readMetadata %.2fs", elapsed()))
+    local notReadBack = LOC "$$$/HdrBracketing/Error/NotReadBack=Lightroom could not read its metadata back: use Metadata > Read Metadata from File"
+    if failure then
+        log:info("    file changed despite the failure, read back: " .. tostring(read))
+        return "error", "error", failure .. " ("
+            .. LOC "$$$/HdrBracketing/Error/ChangedAnyway=the file was changed anyway" .. ", "
+            .. (read and LOC "$$$/HdrBracketing/Error/ReadBack=Lightroom read its metadata back" or notReadBack)
+            .. ")", captioned
+    end
     if not read then
-        return "error", "error", tostring(readError), captioned
+        return "error", "error", tostring(readError) .. " (" .. notReadBack .. ")", captioned
     end
     return "fixed", nil, nil, captioned
 end
