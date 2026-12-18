@@ -2,7 +2,8 @@
 
 Un module externe pour Lightroom Classic qui range vos séquences de bracketing en piles, la
 bonne vue en haut, et qui redonne à vos DNG fusionnés l'exposition de la vue centrée, et non
-celle de la vue la plus sombre.
+celle de la vue la plus sombre. Au passage, il légende chaque HDR : nombre de vues, amplitude
+et durée de la séquence, lisibles par tous jusqu'à l'export.
 
 ---
 
@@ -32,7 +33,9 @@ séquences avec la Fusion HDR de Lightroom Classic :
   séquence, pas la plus sombre ni la plus claire ;
 - vous triez, filtrez ou exportez vos photos d'après leur vitesse ou leur correction
   d'exposition, et les DNG fusionnés faussent ces valeurs ;
-- vous avez des dizaines de séquences par sortie et pas envie de les empiler une par une.
+- vous avez des dizaines de séquences par sortie et pas envie de les empiler une par une ;
+- vous publiez vos HDR et voulez que chacun dise comment il a été fait, sans le taper à la
+  main.
 
 ---
 
@@ -89,7 +92,7 @@ qui suivent l'ordre du travail :
 flowchart LR
     A[Import] --> B["Empiler les<br/>séquences"]
     B --> C["Fusion HDR<br/>à la main"]
-    C --> D["Corriger les EXIF<br/>→ vue centrée"]
+    C --> D["Corriger les EXIF<br/>→ vue centrée<br/>+ légende du HDR"]
     A -. ou, une par une .-> F["Sélectionner la<br/>séquence suivante<br/>+ Ctrl+G"]
     F -.-> C
 ```
@@ -103,6 +106,18 @@ flowchart LR
 **La vue centrée**, c'est l'exposition médiane de la séquence, pas « la vue à 0 IL ». Avec une
 correction de +1 réglée sur le boîtier, toute la séquence est décalée : le plugin retient alors
 la vue du milieu, à +1, et écrit +1 dans le DNG.
+
+**La légende du HDR.** Chaque DNG corrigé reçoit dans sa légende (la description IPTC, reprise
+à l'export et par les galeries en ligne) une phrase qui le caractérise :
+
+> Fusion HDR de 7 vues, amplitude de +/- 3 IL, en 2 s environ.
+
+La phrase s'ajoute après votre propre texte, sans y toucher, et se met à jour au lieu de se
+répéter quand la commande est relancée. Une séquence dont le boîtier a plafonné un côté (pose
+limitée à 30 s) garde son amplitude visée, marquée d'un astérisque : « +/- 2 IL* ». La durée
+va de la première vue à la fin de la dernière : c'est un minimum, le traitement interne du
+boîtier n'étant enregistré nulle part. Détails dans le
+[mode d'emploi](docs/mode-emploi.md#corriger-les-exif-des-hdr).
 
 ---
 
