@@ -40,10 +40,18 @@ local function sameSettings(a, b)
     return math.abs(a.aperture - b.aperture) <= 0.01 * b.aperture and a.iso == b.iso
 end
 
+-- By capture time. Frames of the same time (no sub-seconds) keep the order of their file
+-- names, which a camera numbers in shooting order, then their input order: table.sort is not
+-- stable, and the shooting order decides what a sequence is.
 local function sortedByTime(frames)
-    local out = {}
-    for i, f in ipairs(frames) do out[i] = f end
-    table.sort(out, function(x, y) return x.time < y.time end)
+    local out, rank = {}, {}
+    for i, f in ipairs(frames) do out[i], rank[f] = f, i end
+    table.sort(out, function(x, y)
+        if x.time ~= y.time then return x.time < y.time end
+        local px, py = x.path or x.originalName, y.path or y.originalName
+        if px and py and px ~= py then return px < py end
+        return rank[x] < rank[y]
+    end)
     return out
 end
 
@@ -457,10 +465,10 @@ function Bracket.attachMerged(sequences, dngs)
     for _, dng in ipairs(dngs) do
         local target
         if dng.preservedName and dng.preservedName ~= "" then
-            local wanted = dng.preservedName:lower()
+            local wanted = baseName(dng.preservedName)
             for _, s in ipairs(sequences) do
                 for _, f in ipairs(s.frames) do
-                    if f.originalName and f.originalName:lower() == wanted then
+                    if f.originalName and baseName(f.originalName) == wanted then
                         target = s
                         break
                     end

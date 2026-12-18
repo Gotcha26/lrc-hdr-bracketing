@@ -587,6 +587,28 @@ check("camera order: a +,0,- camera keeps its order",
 local groupB = Bracket.findGroup(neighbours("0-+"), 3, "centre")
 check("camera order: the fix finds B alone", groupB and idsOf({ { frames = groupB } }), "B0,B-,B+")
 
+-- A merged DNG made from frames converted to DNG at import keeps the raw file name.
+local converted = copy(B)
+for _, f in ipairs(converted.frames) do f.originalName = f.originalName:gsub("%.CR2$", ".dng") end
+local convertedSeqs = Bracket.findSequences(converted.frames)
+Bracket.attachMerged(convertedSeqs, { { id = "dngB", preservedName = "783_8310.CR2", time = 9999 } })
+check("attach by name, other extension", convertedSeqs[1] and #convertedSeqs[1].merged, 1)
+
+-- Frames with the same capture time (no sub-seconds) keep their file order, whatever the input order.
+local sameSecond = {}
+for i, shutter in ipairs({ 0.005, 0.02, 0.08 }) do
+    sameSecond[i] = { id = i, time = 10, shutter = shutter, aperture = 8, iso = 100, bias = 0,
+        autoBracket = true, path = string.format("D:/p/IMG_%04d.CR2", i) }
+end
+local stableOrder = true
+for _, order in ipairs({ { 3, 1, 2 }, { 2, 3, 1 }, { 3, 2, 1 }, { 1, 3, 2 } }) do
+    local input = {}
+    for k, i in ipairs(order) do input[k] = sameSecond[i] end
+    local found = Bracket.findSequences(input)
+    if idsOf(found) ~= "1,2,3" then stableOrder = false end
+end
+check("same capture time: file order", stableOrder, true)
+
 -- Names of merged HDR files, used to find them when nothing is selected.
 check("name: -HDR.dng", Bracket.isMergedHdrName("783_0412-HDR.dng"), true)
 check("name: case ignored", Bracket.isMergedHdrName("783_0412-hdr.DNG"), true)
