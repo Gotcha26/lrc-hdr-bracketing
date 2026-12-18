@@ -138,7 +138,7 @@ contente de sélectionner la séquence suivante.
 ## Le résultat
 
 Trois commandes, dans l'ordre du travail : empiler les séquences, fusionner à la main, corriger
-les EXIF des DNG fusionnés. Le [README](../README.md) les présente, le
+les EXIF des DNG fusionnés. Le [LISEZMOI](../LISEZMOI.md) les présente, le
 [mode d'emploi](mode-emploi.md) les détaille.
 
 ---

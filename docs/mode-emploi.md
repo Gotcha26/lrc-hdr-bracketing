@@ -1,7 +1,7 @@
 # Mode d'emploi de HDR Bracketing
 
 Ce guide décrit chaque commande du plugin, ce qu'elle attend, ce qu'elle fait et comment lire
-son bilan. Pour l'installation, voir le [README](../README.md#installation).
+son bilan. Pour l'installation, voir le [LISEZMOI](../LISEZMOI.md#installation).
 
 ---
 

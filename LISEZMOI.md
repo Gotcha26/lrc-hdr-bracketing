@@ -1,3 +1,5 @@
+[Consulter la version EN 🇬🇧](README.md)
+
 # HDR Bracketing pour Lightroom Classic
 
 Un module externe pour Lightroom Classic qui range vos séquences de bracketing en piles, la
@@ -116,7 +118,7 @@ La phrase s'ajoute après votre propre texte, sans y toucher, et se met à jour 
 répéter quand la commande est relancée. Une séquence dont le boîtier a plafonné un côté (pose
 limitée à 30 s) garde son amplitude visée, marquée d'un astérisque : « +/- 2 IL* ». La durée
 va de la première vue à la fin de la dernière : c'est un minimum, le traitement interne du
-boîtier n'étant enregistré nulle part. Détails dans le
+boîtier n'étant enregistré nulle part. La phrase suit la langue de Lightroom. Détails dans le
 [mode d'emploi](docs/mode-emploi.md#corriger-les-exif-des-hdr).
 
 ---
@@ -209,10 +211,12 @@ lrc-hdr-bracketing/
 │   ├── StackShortcut.applescript  raccourci d'empilement sous macOS
 │   ├── PluginInfoProvider.lua     page du Gestionnaire de modules externes (à propos, réglages)
 │   └── TranslatedStrings_fr.txt   interface en français
-├── docs/
+├── docs/                          documentation, en français
 │   ├── pourquoi-ce-plugin.md      le besoin, les mesures, les choix
 │   ├── mode-emploi.md             mode d'emploi complet
 │   └── hdr-bracketing.md          mesures et notes de conception
+├── README.md                      cette page, en anglais
+├── LISEZMOI.md                    cette page
 └── tests/lua/                     tests LuaJIT de la logique pure
 ```
 
@@ -233,11 +237,12 @@ Les tests se lancent depuis la racine du dépôt, avec LuaJIT :
 
 ```bash
 luajit tests/lua/test_hdr_bracket.lua
+luajit tests/lua/test_hdr_caption.lua
 luajit tests/lua/test_hdr_exiftool.lua
 luajit tests/lua/test_hdr_keys.lua
 ```
 
-Ils couvrent le découpage des séquences, les appels à ExifTool et la lecture de la réponse
+Ils couvrent le découpage des séquences, la légende, les appels à ExifTool et la lecture de la réponse
 d'`osascript`. Les commandes elles-mêmes ne se vérifient que dans Lightroom.
 
 Pour essayer le code du dépôt sans le recopier, un lien vers le dossier du plugin dans le
@@ -286,7 +291,8 @@ de la date de prise de vue, piles repliées comprises. Les vues doivent en revan
 catalogue.
 
 **Puis-je relancer la correction sur des DNG déjà corrigés ?**
-Oui : ils apparaissent dans « Déjà corrects » et ne sont pas réécrits.
+Oui : ils apparaissent dans « Déjà corrects » et ne sont pas réécrits. Seule leur légende est
+complétée si besoin.
 
 ---
 

@@ -257,7 +257,7 @@ part, et le plugin le trouve sur le système ou au chemin indiqué dans ses rég
 ### Le plugin HDR Bracketing
 
 Le dossier `hdrBracketing.lrplugin`, à la racine du dépôt, contient les trois commandes.
-Installation, réglages et usage : voir le [README](../README.md) et le
+Installation, réglages et usage : voir le [LISEZMOI](../LISEZMOI.md) et le
 [mode d'emploi](mode-emploi.md). Ce qui suit consigne les choix de mise en œuvre.
 
 - **Livraison** : chaque release `vX.Y.Z` de ce dépôt porte l'archive
