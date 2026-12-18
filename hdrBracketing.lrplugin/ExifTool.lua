@@ -28,7 +28,18 @@ local READ_TAGS = {
     "-XMP-aux:IsMergedHDR",
     "-XMP-xmpMM:PreservedFileName",
     "-Canon:BracketMode#",
+    "-CanonCustom:AEBSequence",
 }
+
+-- "0,-,+" (or "0,-,+/..." ) -> "0-+": the shooting order the camera is set to, or nil.
+local function shootingOrder(field)
+    local a, b, c = (field or ""):match("^([0+-]),([0+-]),([0+-])")
+    local order = a and (a .. b .. c)
+    if order == "0-+" or order == "-0+" or order == "+0-" then
+        return order
+    end
+    return nil
+end
 
 -- A frame is a bracket shot when the EXIF exposure mode says "Auto bracket", or when a Canon
 -- says its AEB was on: in Manual mode (M), Canon writes "Manual" as the exposure mode even
@@ -85,6 +96,7 @@ function ExifTool.parseTable(text)
                 aebShotCount = tonumber((value(fields[9]) or ""):match("^(%d+)")),
                 isMergedHdr = (value(fields[10]) or ""):lower() == "true",
                 preservedName = value(fields[11]),
+                aebSequence = shootingOrder(value(fields[13])),
             }
         end
     end

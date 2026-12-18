@@ -111,13 +111,39 @@ local function medianOf(frames, first, last)
     return sorted[math.floor((#sorted + 1) / 2)], sorted
 end
 
-local function strictlyMonotonic(frames, first, last)
+local function monotony(frames, first, last)
     local increasing, decreasing = true, true
     for i = first + 1, last do
         if frames[i].shutter <= frames[i - 1].shutter then increasing = false end
         if frames[i].shutter >= frames[i - 1].shutter then decreasing = false end
     end
+    return increasing, decreasing
+end
+
+local function strictlyMonotonic(frames, first, last)
+    local increasing, decreasing = monotony(frames, first, last)
     return increasing or decreasing
+end
+
+-- Does the window follow the shooting order the camera records ("0-+", "-0+" or "+0-")?
+-- Without it (other makes, or frames that disagree), any of the three orders is accepted.
+-- With it, a window cannot start in the middle of a sequence and end in the next one.
+local function inCameraOrder(frames, first, last, median)
+    local order = frames[first].aebSequence
+    if not order then
+        return strictlyMonotonic(frames, first, last)
+            or (frames[first] == median and strictlyMonotonic(frames, first + 1, last))
+    end
+    for i = first + 1, last do
+        if frames[i].aebSequence ~= order then return false end
+    end
+    if order == "0-+" then
+        return frames[first] == median and (monotony(frames, first + 1, last))
+    end
+    local increasing, decreasing = monotony(frames, first, last)
+    if order == "-0+" then return increasing end
+    if order == "+0-" then return decreasing end
+    return false
 end
 
 -- role: "darkest" (frames[index] must be the darkest of the window)
@@ -158,10 +184,7 @@ local function validWindow(frames, first, last, index, role, allowCapped)
     end
 
     -- Known shooting orders: -,0,+ / +,0,- / centre frame first, then the rest in order.
-    if strictlyMonotonic(frames, first, last) then
-        return true
-    end
-    return frames[first] == median and strictlyMonotonic(frames, first + 1, last)
+    return inCameraOrder(frames, first, last, median)
 end
 
 -- A window is bounded when no frame of the same burst sits right before or after it.

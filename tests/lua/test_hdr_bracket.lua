@@ -552,6 +552,41 @@ check("five plus two at +2.5, +3: refused", (fivePlusTwo({ 2.5, 3 })), "skipped"
 check("five plus two at +4, +6: refused", (fivePlusTwo({ 4, 6 })), "skipped")
 check("five plus two at +4, +6: not stacked", select(2, fivePlusTwo({ 4, 6 })), 0)
 
+-- Stacking review: Canon, 3 shots, order 0,-,+, the first frame of sequence A deleted. The
+-- window {A+, B0, B-} reads as a "+,0,-" sequence; the camera says it shoots 0,-,+.
+local function aebFrame(id, time, shutter, aeb, order)
+    return { id = id, time = time, shutter = shutter, aperture = 8, iso = 100, bias = aeb,
+        autoBracket = true, aebValue = aeb, aebShotCount = 3, aebSequence = order }
+end
+local function neighbours(order)
+    return {
+        aebFrame("A-", 1.0, 1 / 240, -2, order), aebFrame("A+", 1.3, 1 / 15, 2, order),
+        aebFrame("B0", 4.0, 1 / 60, 0, order), aebFrame("B-", 4.2, 1 / 240, -2, order),
+        aebFrame("B+", 4.5, 1 / 15, 2, order),
+    }
+end
+local function idsOf(sequences)
+    local out = {}
+    for _, s in ipairs(sequences) do
+        local ids = {}
+        for _, f in ipairs(s.frames) do ids[#ids + 1] = f.id end
+        out[#out + 1] = table.concat(ids, ",")
+    end
+    return table.concat(out, " ")
+end
+check("camera order: no stack across two sequences, B found",
+    idsOf((Bracket.findSequences(neighbours("0-+")))), "B0,B-,B+")
+local bOnly = neighbours("0-+")
+table.remove(bOnly, 1)
+table.remove(bOnly, 1)
+check("camera order: an intact sequence is still found", idsOf((Bracket.findSequences(bOnly))), "B0,B-,B+")
+check("camera order: a +,0,- camera keeps its order",
+    idsOf((Bracket.findSequences({ aebFrame("X+", 1, 1 / 15, 2, "+0-"), aebFrame("X0", 1.2, 1 / 60, 0, "+0-"),
+        aebFrame("X-", 1.4, 1 / 240, -2, "+0-") }))), "X+,X0,X-")
+-- The EXIF fix shares the windows: from B0 as centre, only B's own window is left.
+local groupB = Bracket.findGroup(neighbours("0-+"), 3, "centre")
+check("camera order: the fix finds B alone", groupB and idsOf({ { frames = groupB } }), "B0,B-,B+")
+
 -- Names of merged HDR files, used to find them when nothing is selected.
 check("name: -HDR.dng", Bracket.isMergedHdrName("783_0412-HDR.dng"), true)
 check("name: case ignored", Bracket.isMergedHdrName("783_0412-hdr.DNG"), true)
