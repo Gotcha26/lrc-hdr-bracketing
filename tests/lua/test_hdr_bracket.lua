@@ -520,6 +520,19 @@ noShutter.frames[5].shutter = nil
 check("summary: a missing shutter drops the amplitude",
     Bracket.summary(noShutter.frames, noShutter.frames[1]).amplitude, nil)
 
+-- Sources deleted, an identical sequence 30 s later: the DNG names a frame that is not there,
+-- the neighbour must not lend it its date (issue #8, point 1).
+local orphanDng = { frames = shifted(A, 30, "784_").frames, dng = copy(A).dng }
+check("named sources gone: no fallback on the neighbour", decide(orphanDng).reason, "no_sources")
+check("named sources gone: no anchor", (Bracket.findAnchor(orphanDng.frames, orphanDng.dng)), nil)
+-- Frames converted to DNG at import keep their name, not their extension.
+local renamedIndex, _, renamedByName =
+    Bracket.findAnchor(withFrame(A, 2, { originalName = "783_8241.dng" }).frames, A.dng)
+check("anchor by name, other extension", renamedIndex, 2)
+check("anchor by name, other extension: found by name", renamedByName, true)
+-- Names unknown on some frames only: the fallback still holds when none of them is named.
+check("no names on the frames: fallback kept", (Bracket.findAnchor(stripNames(A).frames, A.dng)), 2)
+
 -- Names of merged HDR files, used to find them when nothing is selected.
 check("name: -HDR.dng", Bracket.isMergedHdrName("783_0412-HDR.dng"), true)
 check("name: case ignored", Bracket.isMergedHdrName("783_0412-hdr.DNG"), true)
