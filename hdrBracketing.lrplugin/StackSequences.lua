@@ -135,10 +135,10 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
         return
     end
 
-    local exe = ExifTool.locate(LrPrefs.prefsForPlugin().exiftoolPath)
+    local exe, tempProblem = ExifTool.locate(LrPrefs.prefsForPlugin().exiftoolPath)
     if not exe then
         LrDialogs.message(TITLE,
-            LOC "$$$/HdrBracketing/Message/NoExifTool=ExifTool was not found. Install it, or set its path in the Plug-in Manager (HDR Bracketing settings).",
+            ExifTool.missingMessage(tempProblem),
             "warning")
         return
     end

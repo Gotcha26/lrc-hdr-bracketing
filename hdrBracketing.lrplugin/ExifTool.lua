@@ -145,13 +145,16 @@ local function execute(command)
     return LrTasks.execute(command)
 end
 
--- Runs ExifTool with the given argument lines. Returns exitCode, outputText.
+-- Runs ExifTool with the given argument lines. Returns exitCode, outputText, and the temporary
+-- folder when the argument file could not be written there (ExifTool was not started then).
 -- Must be called from an async task.
 function ExifTool.run(exePath, lines)
     local argsPath, outPath = tempFile("args"), tempFile("out")
     local f = io.open(argsPath, "wb")
     if not f then
-        return -1, "cannot write " .. argsPath
+        -- Not reproduced: io.open may fail on a folder whose path holds an accent (Windows
+        -- user name). Said apart, so that it is not taken for a missing ExifTool.
+        return -1, "cannot write " .. argsPath, LrPathUtils.getStandardFilePath("temp")
     end
     f:write(table.concat(lines, "\n"), "\n")
     f:close()
@@ -175,7 +178,8 @@ function ExifTool.isBlockingBuild(path)
     return tostring(path):lower():find("(-k)", 1, true) ~= nil
 end
 
--- Returns a usable ExifTool path: the configured one, else one found on the system, else nil.
+-- Returns a usable ExifTool path: the configured one, else one found on the system - else nil,
+-- and the temporary folder when the plugin could not write its argument file there.
 -- Must be called from an async task.
 function ExifTool.locate(prefPath)
     if prefPath and prefPath ~= "" and not ExifTool.isBlockingBuild(prefPath)
@@ -190,12 +194,23 @@ function ExifTool.locate(prefPath)
         candidates[#candidates + 1] = "/opt/local/bin/exiftool" -- MacPorts
     end
     for _, candidate in ipairs(candidates) do
-        local exitCode = ExifTool.run(candidate, { "-ver" })
+        local exitCode, _, tempProblem = ExifTool.run(candidate, { "-ver" })
         if exitCode == 0 then
             return candidate
         end
+        if tempProblem then
+            return nil, tempProblem -- the same for every candidate: ExifTool cannot be tried
+        end
     end
     return nil
+end
+
+-- What to tell the user when locate returned nil.
+function ExifTool.missingMessage(tempProblem)
+    if tempProblem then
+        return LOC("$$$/HdrBracketing/Message/TempNotWritable=The plug-in cannot write its working files in the temporary folder ^1, so ExifTool could not be started. An accented letter in this path (Windows user name) may be the cause. Please report it.", tempProblem)
+    end
+    return LOC "$$$/HdrBracketing/Message/NoExifTool=ExifTool was not found. Install it, or set its path in the Plug-in Manager (HDR Bracketing settings)."
 end
 
 return ExifTool
