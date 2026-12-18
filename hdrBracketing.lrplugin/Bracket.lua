@@ -458,10 +458,10 @@ end
 
 -- Gives each merged HDR DNG to the sequence it was made from: sequence.merged lists them.
 -- By the original file name the DNG kept when a frame carries it; otherwise by capture time,
--- only when a single sequence fits. Returns the number of DNGs that found no sequence.
+-- only when a single sequence fits. Returns the number of DNGs that found no sequence, and them.
 function Bracket.attachMerged(sequences, dngs)
     for _, s in ipairs(sequences) do s.merged = {} end
-    local orphans = 0
+    local orphans, orphanList = 0, {}
     for _, dng in ipairs(dngs) do
         local target
         if dng.preservedName and dng.preservedName ~= "" then
@@ -493,9 +493,10 @@ function Bracket.attachMerged(sequences, dngs)
             target.merged[#target.merged + 1] = dng
         else
             orphans = orphans + 1
+            orphanList[#orphanList + 1] = dng
         end
     end
-    return orphans
+    return orphans, orphanList
 end
 
 -- Whether a file name is the one Lightroom gives to a merged HDR: "<name>-HDR.dng", or

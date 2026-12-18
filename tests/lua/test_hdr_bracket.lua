@@ -356,6 +356,7 @@ orphans = Bracket.attachMerged(seqs, {
 })
 check("foreign DNGs are not attached", #seqs[1].merged, 0)
 check("foreign DNGs are counted", orphans, 3)
+check("foreign DNGs are listed", #select(2, Bracket.attachMerged(seqs, { mergedOf(B, "x", { preservedName = "999_0003.CR2", time = 901 }) })), 1)
 
 -- Without names, a DNG that fits two back-to-back sequences is not guessed.
 seqs = (Bracket.findSequences(framesOf(stripNames(A), stripNames(shifted(A, 3.0, "784_")))))

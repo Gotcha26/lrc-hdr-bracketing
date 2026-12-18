@@ -41,21 +41,32 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.SelectNextSequence", f
         return
     end
 
-    local sequences, leftOver, leftList = Sequences.find(folders, exe)
+    local sequences, leftOver, leftList, problems = Sequences.find(folders, exe)
     if #sequences == 0 then
         local lines = {
             LOC("$$$/HdrBracketing/Stack/None=No bracket sequence to stack. Bracketed frames left alone: ^1", leftOver),
         }
-        local leftLines = Sequences.leftOverLines(leftList, log)
-        if #leftLines > 0 then
-            lines[#lines + 1] = ""
-            for _, line in ipairs(leftLines) do lines[#lines + 1] = line end
+        local more = {}
+        for _, p in ipairs(problems.exiftool) do
+            log:info("select: ExifTool could not read " .. p.folder .. ": " .. p.output)
+            more[#more + 1] = LOC("$$$/HdrBracketing/Stack/ExifFailed=ExifTool could not read the photos of ^1: ^2", p.folder, p.output)
         end
-        LrDialogs.message(TITLE, table.concat(lines, "\n"), "info")
+        for _, line in ipairs(Sequences.leftOverLines(leftList, log)) do more[#more + 1] = line end
+        if #more > 0 then
+            lines[#lines + 1] = ""
+            for _, line in ipairs(more) do lines[#lines + 1] = line end
+        end
+        LrDialogs.message(TITLE, table.concat(lines, "\n"), (#problems.exiftool > 0) and "warning" or "info")
         return
     end
 
     Sequences.select(sequences[1])
+    if not Sequences.isSelected(sequences[1]) then
+        LrDialogs.message(TITLE,
+            LOC "$$$/HdrBracketing/Select/Partial=Lightroom did not select all the photos of the sequence: a filter may hide some of them, a stack may be collapsed (Photo > Stacking > Expand All Stacks), or subfolders may be hidden (Library > Show Photos in Subfolders). Do not stack this selection.",
+            "warning")
+        return
+    end
     LrDialogs.showBezel(LOC("$$$/HdrBracketing/Stack/Selected=Sequence selected, ^1 left: stack it with ^2",
         #sequences - 1, Keys.shortcutLabel()))
 end)

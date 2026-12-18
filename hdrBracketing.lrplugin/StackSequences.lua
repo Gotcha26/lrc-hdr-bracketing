@@ -5,9 +5,9 @@
     each one with its centre frame (median exposure) on top.
 
     The SDK cannot stack: for each sequence the command selects the frames, the centre frame
-    being the active photo, then sends Lightroom its Ctrl+G (Cmd+G) shortcut. The stack is checked
-    before going on, and the command stops at the first one that did not form: a keystroke
-    landing in the wrong place must not be repeated.
+    being the active photo, then sends Lightroom its Ctrl+G (Cmd+G) shortcut. The selection is
+    checked before the shortcut, the stack after it, and the command stops at the first one
+    that did not go as expected: a keystroke landing in the wrong place must not be repeated.
 ]]
 
 local LrDialogs = import "LrDialogs"
@@ -29,54 +29,100 @@ local TITLE = LOC "$$$/HdrBracketing/Menu/Stack=Stack bracket sequences"
 local SELECT_SETTLE_SECONDS = 0.4 -- lets Lightroom take the new selection before the key
 local STACK_TIMEOUT_SECONDS = 4
 
-local function waitUntilStacked(sequence)
-    local waited = 0
+-- Waits for the stack to form. Returns the last outcome seen (see Sequences.outcome).
+local function waitForStack(sequence)
+    local waited, outcome = 0, "none"
     while waited < STACK_TIMEOUT_SECONDS do
         LrTasks.sleep(0.25)
         waited = waited + 0.25
-        if Sequences.isStacked(sequence) then
-            return true
+        outcome = Sequences.outcome(sequence)
+        if outcome == "stacked" then
+            return outcome
         end
     end
-    return false
+    return outcome
 end
 
--- Stacks the sequences one by one. Returns stacked, failure (name of the first photo whose
--- stack did not form, after which nothing else is sent), refusal (macOS permission).
+-- Stacks the sequences one by one. Returns { stacked, cancelled, failure }: failure, when a
+-- sequence did not go as expected (nothing else is sent after it), is { name, kind, top,
+-- refusal }: name of its centre frame, kind "selection" (Lightroom did not select it whole,
+-- no shortcut sent), "top" (stacked, another photo on top) or "stack" (no stack formed),
+-- top the file name of the photo expected on top, refusal the macOS permission refused.
 local function stackAll(sequences, progress)
-    local stacked, failure, refusal = 0, nil, nil
+    local result = { stacked = 0, cancelled = false }
     for i, sequence in ipairs(sequences) do
-        if progress:isCanceled() then break end
+        if progress:isCanceled() then
+            result.cancelled = true
+            break
+        end
         progress:setPortionComplete(i - 1, #sequences)
         progress:setCaption(LrPathUtils.leafName(sequence.centre.path))
 
+        local name = LrPathUtils.leafName(sequence.centre.path)
+        local top = LrPathUtils.leafName(Sequences.top(sequence).path)
         Sequences.select(sequence)
         LrTasks.sleep(SELECT_SETTLE_SECONDS)
-        local sent, why, output = Keys.sendStack()
-        if not (sent and waitUntilStacked(sequence)) then
-            failure = LrPathUtils.leafName(sequence.centre.path)
-            log:info(string.format("stack: stopped at %s (key sent: %s, reason: %s, output: %s)",
-                failure, tostring(sent), tostring(why), tostring(output)))
-            if why == "automation" or why == "accessibility" then
-                refusal = why
-            end
+        if not Sequences.isSelected(sequence) then
+            result.failure = { name = name, kind = "selection", top = top }
+            log:info("stack: stopped at " .. name .. ", Lightroom did not select the whole sequence")
             break
         end
-        stacked = stacked + 1
+        local sent, why, output = Keys.sendStack()
+        local outcome = sent and waitForStack(sequence) or "none"
+        if outcome ~= "stacked" then
+            result.failure = { name = name, kind = (outcome == "top") and "top" or "stack", top = top,
+                refusal = (why == "automation" or why == "accessibility") and why or nil }
+            log:info(string.format("stack: stopped at %s (key sent: %s, outcome: %s, reason: %s, output: %s)",
+                name, tostring(sent), outcome, tostring(why), tostring(output)))
+            break
+        end
+        result.stacked = result.stacked + 1
     end
-    return stacked, failure, refusal
+    return result
 end
 
-local function addFailureLines(lines, failure, refusal)
-    if refusal == "automation" then
+local function addFailureLines(lines, result)
+    local failure = result.failure
+    if result.cancelled then
         lines[#lines + 1] = ""
+        lines[#lines + 1] = LOC "$$$/HdrBracketing/Stack/Cancelled=Cancelled: the remaining sequences were not stacked."
+    end
+    if not failure then
+        return
+    end
+    lines[#lines + 1] = ""
+    if failure.refusal == "automation" then
         lines[#lines + 1] = LOC "$$$/HdrBracketing/Stack/MacAutomation=macOS did not let Lightroom control System Events, so no shortcut was sent. Open System Settings > Privacy & Security > Automation, turn on System Events under Adobe Lightroom Classic, then run the command again."
-    elseif refusal == "accessibility" then
-        lines[#lines + 1] = ""
+    elseif failure.refusal == "accessibility" then
         lines[#lines + 1] = LOC "$$$/HdrBracketing/Stack/MacAccessibility=macOS did not let Lightroom type the stacking shortcut. Open System Settings > Privacy & Security > Accessibility, turn on Adobe Lightroom Classic (add it with + if it is not listed), then run the command again. If it still fails, restart Lightroom."
-    elseif failure then
+    elseif failure.kind == "selection" then
+        lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/NotSelected=Stopped at ^1: Lightroom did not select all the photos of the sequence, so no shortcut was sent. A filter may hide some of them, a stack may be collapsed (Photo > Stacking > Expand All Stacks), or subfolders may be hidden (Library > Show Photos in Subfolders). Then run the command again.", failure.name)
+    elseif failure.kind == "top" then
+        lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/NotOnTop=Stopped at ^1: the stack formed, but ^2 is not on top. Select it, use Photo > Stacking > Move to Top of Stack, then run the command again.", failure.name, failure.top)
+    else
+        lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/Stopped=Stopped at ^1: the stack did not form. Lightroom may have lost the keyboard focus. Check that photo, then run the command again.", failure.name)
+    end
+end
+
+-- Lines about what could not be looked at: folders ExifTool could not read, merged HDRs
+-- matching no sequence. Their names go to the log.
+local function problemLines(problems)
+    local lines = {}
+    for _, p in ipairs(problems.exiftool) do
+        log:info("stack: ExifTool could not read " .. p.folder .. ": " .. p.output)
+        lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/ExifFailed=ExifTool could not read the photos of ^1: ^2", p.folder, p.output)
+    end
+    if #problems.orphans > 0 then
+        for _, path in ipairs(problems.orphans) do log:info("stack: merged HDR without a sequence: " .. path) end
+        lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/Orphans=Merged HDRs that match no sequence, left out of the stacks: ^1 (names in HdrBracketing.log).", #problems.orphans)
+    end
+    return lines
+end
+
+local function append(lines, more)
+    if #more > 0 then
         lines[#lines + 1] = ""
-        lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/Stopped=Stopped at ^1: the stack did not form. Lightroom may have lost the keyboard focus. Check that photo, then run the command again.", failure)
+        for _, line in ipairs(more) do lines[#lines + 1] = line end
     end
 end
 
@@ -108,12 +154,12 @@ local function offerForced(leftList, context)
     if #chosen == 0 then return end
 
     local progress = LrProgressScope { title = TITLE, functionContext = context }
-    local stacked, failure, refusal = stackAll(chosen, progress)
+    local result = stackAll(chosen, progress)
     progress:done()
-    log:info(string.format("stack: %d of %d series stacked anyway", stacked, #chosen))
-    local lines = { LOC("$$$/HdrBracketing/Stack/Done=Stacked: ^1 of ^2", stacked, #chosen) }
-    addFailureLines(lines, failure, refusal)
-    LrDialogs.message(TITLE, table.concat(lines, "\n"), failure and "warning" or "info")
+    log:info(string.format("stack: %d of %d series stacked anyway", result.stacked, #chosen))
+    local lines = { LOC("$$$/HdrBracketing/Stack/Done=Stacked: ^1 of ^2", result.stacked, #chosen) }
+    addFailureLines(lines, result)
+    LrDialogs.message(TITLE, table.concat(lines, "\n"), result.failure and "warning" or "info")
 end
 
 LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", function(context)
@@ -145,20 +191,19 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
 
     local progress = LrProgressScope { title = TITLE, functionContext = context }
     progress:setCaption(LOC "$$$/HdrBracketing/Stack/Searching=Looking for bracket sequences...")
-    local sequences, leftOver, leftList = Sequences.find(folders, exe)
+    local sequences, leftOver, leftList, problems = Sequences.find(folders, exe)
     log:info(string.format("stack: %d sequence(s), %d frame(s) left over", #sequences, leftOver))
     local leftLines = Sequences.leftOverLines(leftList, log)
+    local troubles = problemLines(problems)
 
     if #sequences == 0 then
         progress:done()
         local lines = {
             LOC("$$$/HdrBracketing/Stack/None=No bracket sequence to stack. Bracketed frames left alone: ^1", leftOver),
         }
-        if #leftLines > 0 then
-            lines[#lines + 1] = ""
-            for _, line in ipairs(leftLines) do lines[#lines + 1] = line end
-        end
-        LrDialogs.message(TITLE, table.concat(lines, "\n"), "info")
+        append(lines, troubles)
+        append(lines, leftLines)
+        LrDialogs.message(TITLE, table.concat(lines, "\n"), (#troubles > 0) and "warning" or "info")
         offerForced(leftList, context)
         return
     end
@@ -171,18 +216,17 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.StackSequences", funct
         return
     end
 
-    local stacked, failure, refusal = stackAll(sequences, progress)
+    local result = stackAll(sequences, progress)
     progress:done()
 
     local lines = {
-        LOC("$$$/HdrBracketing/Stack/Done=Stacked: ^1 of ^2", stacked, #sequences),
+        LOC("$$$/HdrBracketing/Stack/Done=Stacked: ^1 of ^2", result.stacked, #sequences),
         LOC("$$$/HdrBracketing/Stack/LeftOver=Bracketed frames left alone: ^1", leftOver),
     }
-    addFailureLines(lines, failure, refusal)
-    if #leftLines > 0 then
-        lines[#lines + 1] = ""
-        for _, line in ipairs(leftLines) do lines[#lines + 1] = line end
-    end
-    LrDialogs.message(TITLE, table.concat(lines, "\n"), failure and "warning" or "info")
-    if not failure then offerForced(leftList, context) end
+    addFailureLines(lines, result)
+    append(lines, troubles)
+    append(lines, leftLines)
+    LrDialogs.message(TITLE, table.concat(lines, "\n"),
+        (result.failure or #troubles > 0) and "warning" or "info")
+    if not (result.failure or result.cancelled) then offerForced(leftList, context) end
 end)
