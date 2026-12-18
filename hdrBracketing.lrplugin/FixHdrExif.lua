@@ -28,6 +28,7 @@ local LrTasks = import "LrTasks"
 local LrLogger = import "LrLogger"
 
 local Bracket = require "Bracket"
+local Caption = require "Caption"
 local ExifTool = require "ExifTool"
 
 -- Log file: HdrBracketing.log in Lightroom's log folder (LrClassicLogs).
@@ -278,11 +279,53 @@ local function readRecords(exe, paths, cache)
     return records, output, #missing
 end
 
+-- Templates of the caption sentence, ^1 and ^2 left in place for Caption to fill.
+local function captionWords()
+    return {
+        lead = LOC "$$$/HdrBracketing/Caption/Lead=HDR merge of ^1 frames",
+        amplitude = LOC "$$$/HdrBracketing/Caption/Amplitude=range of +/- ^1 EV",
+        duration = LOC "$$$/HdrBracketing/Caption/Duration=shot in about ^1",
+        underOneSecond = LOC "$$$/HdrBracketing/Caption/UnderOneSecond=shot in under a second",
+        seconds = LOC "$$$/HdrBracketing/Caption/Seconds=^1 s",
+        minutes = LOC "$$$/HdrBracketing/Caption/Minutes=^1 min",
+        minutesSeconds = LOC "$$$/HdrBracketing/Caption/MinutesSeconds=^1 min ^2 s",
+    }
+end
+
+-- Adds the frame count, range and duration of the sequence to the caption of the DNG, after
+-- the user's own text. Called before saveMetadata: Lightroom then writes the caption into the
+-- file itself, ExifTool leaves it alone and readMetadata brings it back unchanged. Written
+-- after readMetadata, it could be overwritten by the delayed catalog update. Returns true
+-- when the caption changed; a failure is logged and never stops the EXIF correction.
+local function writeCaption(catalog, photo, verdict)
+    local ok, result = LrTasks.pcall(function()
+        local words = captionWords()
+        local sentence = Caption.sentence(Bracket.summary(verdict.group, verdict.centre), words)
+        local existing = photo:getFormattedMetadata("caption") or ""
+        local caption = Caption.merge(existing, sentence, Caption.marker(words))
+        if caption == existing then
+            log:info("    caption unchanged: " .. sentence)
+            return false
+        end
+        catalog:withWriteAccessDo(TITLE, function()
+            photo:setRawMetadata("caption", caption)
+        end, { timeout = 10 })
+        log:info("    caption: " .. sentence)
+        return true
+    end)
+    if not ok then
+        log:info("    caption not written: " .. tostring(result))
+        return false
+    end
+    return result
+end
+
 local function firstLine(text)
     return ((text or ""):match("[^\r\n]+") or ""):sub(1, 200)
 end
 
--- Handles one DNG. Returns status ("fixed", "already_correct", "skipped", "error"), reason, detail.
+-- Handles one DNG. Returns status ("fixed", "already_correct", "skipped", "error"), reason, detail,
+-- and whether the caption of the DNG was written.
 local function processDng(catalog, exe, fixDate, dng, cache)
     local dngTime = dng.photo:getRawMetadata("dateTimeOriginal")
     -- ExifTool results are matched by file name: one file per name, the DNG itself first.
@@ -354,8 +397,12 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     if verdict.reason == "not_merged_hdr" then
         return "ignored" -- an ordinary DNG in the selection is not a problem to report
     end
+    local captioned = false
+    if verdict.status == "fix" or verdict.status == "already_correct" then
+        captioned = writeCaption(catalog, dng.photo, verdict)
+    end
     if verdict.status ~= "fix" then
-        return verdict.status, verdict.reason
+        return verdict.status, verdict.reason, nil, captioned
     end
     local centre = verdict.centre
 
@@ -363,13 +410,13 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     local before = modificationDate(dng.path)
     local saved, saveError = LrTasks.pcall(function() dng.photo:saveMetadata() end)
     if not saved then
-        return "error", "error", tostring(saveError)
+        return "error", "error", tostring(saveError), captioned
     end
     local confirmed = waitForSave(dng.path, before)
     timing = timing .. string.format(", save %.2fs", elapsed())
     if not confirmed then
         log:info("    timing: " .. timing)
-        return "skipped", "save_not_confirmed"
+        return "skipped", "save_not_confirmed", nil, captioned
     end
 
     -- 2. ExifTool copies the centre frame values into the DNG and reads them back, in one run.
@@ -379,14 +426,14 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     timing = timing .. string.format(", write+check %.2fs", elapsed())
     if exitCode ~= 0 then
         log:info("    timing: " .. timing)
-        return "error", "error", firstLine(writeOutput)
+        return "error", "error", firstLine(writeOutput), captioned
     end
     local check = ExifTool.parseTable(writeOutput)[LrPathUtils.leafName(dng.path):lower()]
     if not (check and check.shutter and check.bias
         and math.abs(Bracket.evDiff(check.shutter, centre.shutter)) < 0.05
         and math.abs(check.bias - centre.bias) < 0.01) then
         log:info("    timing: " .. timing)
-        return "error", "error", LOC "$$$/HdrBracketing/Error/NotWritten=the values read back from the file are not the expected ones"
+        return "error", "error", LOC "$$$/HdrBracketing/Error/NotWritten=the values read back from the file are not the expected ones", captioned
     end
     cache.records[dng.path] = check
 
@@ -394,16 +441,17 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     local read, readError = LrTasks.pcall(function() dng.photo:readMetadata() end)
     log:info("    timing: " .. timing .. string.format(", readMetadata %.2fs", elapsed()))
     if not read then
-        return "error", "error", tostring(readError)
+        return "error", "error", tostring(readError), captioned
     end
-    return "fixed"
+    return "fixed", nil, nil, captioned
 end
 
 local function report(results)
     local counts = { fixed = 0, already_correct = 0, skipped = 0, error = 0, ignored = 0 }
-    local details = {}
+    local details, captioned = {}, 0
     for _, r in ipairs(results) do
         counts[r.status] = (counts[r.status] or 0) + 1
+        if r.captioned then captioned = captioned + 1 end
         if r.status == "skipped" or r.status == "error" then
             details[#details + 1] = LrPathUtils.leafName(r.path) .. " : " .. reasonText(r.reason, r.detail)
         end
@@ -413,6 +461,9 @@ local function report(results)
         LOC("$$$/HdrBracketing/Report/AlreadyCorrect=Already correct: ^1", counts.already_correct),
         LOC("$$$/HdrBracketing/Report/Skipped=Left untouched: ^1", counts.skipped + counts.error),
     }
+    if captioned > 0 then
+        table.insert(lines, 3, LOC("$$$/HdrBracketing/Report/Captioned=Captions written: ^1", captioned))
+    end
     if counts.ignored > 0 then
         lines[#lines + 1] = LOC("$$$/HdrBracketing/Report/Ignored=Ignored, not HDR merges: ^1", counts.ignored)
     end
@@ -478,8 +529,9 @@ LrFunctionContext.postAsyncTaskWithContext("HdrBracketing.FixHdrExif", function(
         if progress:isCanceled() then break end
         progress:setPortionComplete(i - 1, #dngs)
         progress:setCaption(LrPathUtils.leafName(dng.path))
-        local status, reason, detail = processDng(catalog, exe, fixDate, dng, cache)
-        results[#results + 1] = { path = dng.path, status = status, reason = reason, detail = detail }
+        local status, reason, detail, captioned = processDng(catalog, exe, fixDate, dng, cache)
+        results[#results + 1] = { path = dng.path, status = status, reason = reason, detail = detail,
+            captioned = captioned }
     end
     progress:done()
 

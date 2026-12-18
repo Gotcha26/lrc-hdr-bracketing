@@ -98,7 +98,7 @@ local function aboutSection(f)
         command(LOC "$$$/HdrBracketing/Menu/Stack=Stack bracket sequences",
             LOC "$$$/HdrBracketing/About/StackText=stacks every sequence of the folders shown, centre frame on top."),
         command(LOC "$$$/HdrBracketing/Menu/FixExif=Fix EXIF of merged HDR photos",
-            LOC "$$$/HdrBracketing/About/FixText=copies the exposure (and the date) of the centre frame into the merged DNGs. With no DNG selected, it finds the -HDR.dng files shown by itself."),
+            LOC "$$$/HdrBracketing/About/FixText=copies the exposure (and the date) of the centre frame into the merged DNGs, and adds the frame count, range and duration of the sequence to their caption. With no DNG selected, it finds the -HDR.dng files shown by itself."),
         command(LOC "$$$/HdrBracketing/Menu/SelectNext=Select next bracket sequence",
             LOC "$$$/HdrBracketing/About/SelectText=selects the next sequence to stack by hand, centre frame active."),
 

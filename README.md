@@ -97,7 +97,7 @@ flowchart LR
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | **Empiler les séquences de bracketing** | Détecte les séquences des dossiers affichés et empile chacune, vue centrée en haut (ou le DNG fusionné s'il existe déjà). |
-| **Corriger les EXIF des HDR** | Pour chaque DNG fusionné, retrouve sa séquence et y copie la vitesse, la correction d'exposition et, au choix, la date de la vue centrée. Sans sélection, va chercher lui-même les `-HDR.dng` affichés. |
+| **Corriger les EXIF des HDR** | Pour chaque DNG fusionné, retrouve sa séquence et y copie la vitesse, la correction d'exposition et, au choix, la date de la vue centrée. Ajoute à sa légende le nombre de vues, l'amplitude et la durée de la séquence. Sans sélection, va chercher lui-même les `-HDR.dng` affichés. |
 | **Sélectionner la séquence de bracketing suivante** | Sélectionne la prochaine séquence non empilée, vue centrée active : il ne reste qu'à taper Ctrl+G (Cmd+G sous macOS). |
 
 **La vue centrée**, c'est l'exposition médiane de la séquence, pas « la vue à 0 IL ». Avec une
@@ -187,6 +187,7 @@ lrc-hdr-bracketing/
 │   ├── SelectNextSequence.lua     commande « Sélectionner la séquence de bracketing suivante »
 │   ├── FixHdrExif.lua             commande « Corriger les EXIF des HDR »
 │   ├── Bracket.lua                découpage des séquences et choix de la vue centrée
+│   ├── Caption.lua                phrase de légende d'un HDR (vues, amplitude, durée)
 │   ├── Sequences.lua              recherche des séquences à empiler dans les dossiers
 │   ├── ExifTool.lua               appels à ExifTool
 │   ├── Keys.lua                   envoi du raccourci d'empilement (Windows, macOS)

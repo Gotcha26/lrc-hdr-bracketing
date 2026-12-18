@@ -262,7 +262,7 @@ Installation, réglages et usage : voir le [README](../README.md) et le
 
 - **Livraison** : chaque release `vX.Y.Z` de ce dépôt porte l'archive
   `hdrBracketing-lrplugin-vX.Y.Z.zip`, construite par `release.yml`.
-- **Tests** : `luajit tests/lua/test_hdr_bracket.lua`, `luajit tests/lua/test_hdr_exiftool.lua`
+- **Tests** : `luajit tests/lua/test_hdr_bracket.lua`, `luajit tests/lua/test_hdr_caption.lua`, `luajit tests/lua/test_hdr_exiftool.lua`
   et `luajit tests/lua/test_hdr_keys.lua`, depuis la racine du dépôt. Ils couvrent le
   regroupement, les appels ExifTool et la lecture de la réponse d'`osascript` ; la commande
   elle-même ne se vérifie que dans Lightroom.
@@ -272,6 +272,14 @@ Installation, réglages et usage : voir le [README](../README.md) et le
   dossier que le DNG.
 - **Journal** : `HdrBracketing.log`, dans le dossier des journaux de Lightroom, liste les vues
   trouvées et le verdict de chaque DNG.
+- **Légende** (2026-12-18, conception :
+  [2026-12-18-hdr-caption-design.md](superpowers/specs/2026-12-18-hdr-caption-design.md)) : la
+  correction ajoute à la légende une phrase « Fusion HDR de N vues, amplitude de +/- X IL, en
+  T environ ». Elle est écrite par le SDK **avant** `saveMetadata` : Lightroom la met alors
+  lui-même dans le fichier, ExifTool n'y touche pas, et `readMetadata` la ramène telle quelle.
+  Écrite après `readMetadata`, elle risquerait d'être écrasée par la mise à jour différée du
+  catalogue. Calcul dans `Bracket.summary`, mise en phrase dans `Caption.lua`, testée par
+  `tests/lua/test_hdr_caption.lua`.
 
 Première recette dans Lightroom Classic 16.0 (2026-12-13), sur trois copies de DNG dont les
 sources étaient dans d'autres dossiers et en piles repliées : trois DNG corrigés, valeurs de la

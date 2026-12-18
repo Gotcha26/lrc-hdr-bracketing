@@ -193,6 +193,23 @@ Réécrit chaque DNG fusionné, sélectionné ou trouvé par son nom, avec les v
 
 L'ouverture et la sensibilité sont les mêmes sur toute la séquence : rien à corriger.
 
+**La légende.** Le plugin ajoute aussi à la légende du DNG (champ « Légende », la description
+IPTC, qui part à l'export) une phrase qui caractérise le HDR :
+
+> Fusion HDR de 7 vues, amplitude de +/- 3 IL, en 2 s environ.
+
+- La phrase s'ajoute **à la fin** de la légende, sur sa propre ligne : votre texte reste en
+  tête et n'est jamais modifié. Elle est remplacée à chaque passage, jamais dupliquée : le
+  plugin reconnaît sa ligne à son début, « Fusion HDR de ».
+- L'**amplitude** est l'écart d'exposition entre la vue centrée et la vue la plus éloignée, au
+  tiers d'IL. Quand le boîtier a plafonné un côté de la séquence (pose limitée à 30 s), la
+  phrase donne l'amplitude visée, suivie d'un astérisque : « +/- 2 IL* ».
+- La **durée** va de la première vue à la fin de la dernière. C'est un minimum : le traitement
+  interne du boîtier après la dernière vue (réduction du bruit des poses longues, par exemple)
+  n'est enregistré nulle part.
+- La légende est écrite pour les DNG corrigés et pour ceux qui étaient déjà corrects, pas pour
+  les DNG laissés tels quels.
+
 ##### Avant de lancer
 
 - Dans la Bibliothèque, choisir les DNG à corriger, de l'une de ces deux façons :
@@ -213,7 +230,10 @@ L'ouverture et la sensibilité sont les mêmes sur toute la séquence : rien à 
 ##### Déroulement, pour chaque DNG
 
 ```
-1. Lightroom enregistre ses métadonnées dans le DNG
+0. Le plugin ajoute la phrase du HDR à la légende du catalogue
+        │
+        ▼
+1. Lightroom enregistre ses métadonnées dans le DNG, légende comprise
         │   (rien ne doit rester dans le seul catalogue)
         ▼
 2. ExifTool copie dans le DNG les valeurs de la vue centrée,
@@ -249,7 +269,8 @@ fois au catalogue ne compte qu'une fois.
 | Ligne | Sens |
 | --- | --- |
 | **Corrigés : N** | DNG réécrits et relus par Lightroom. |
-| **Déjà corrects : N** | DNG qui portent déjà les valeurs de la vue centrée : rien n'est écrit. Relancer la commande est donc sans risque. |
+| **Déjà corrects : N** | DNG qui portent déjà les valeurs de la vue centrée : rien n'est écrit dans le fichier, seule la légende est complétée si besoin. Relancer la commande est donc sans risque. |
+| **Légendes écrites : N** | Légendes complétées ou mises à jour. La ligne n'apparaît pas quand toutes étaient déjà à jour. |
 | **Laissés tels quels : N** | DNG que le plugin n'a pas touchés, chacun listé avec sa raison (voir ci-dessous). |
 | **Ignorés, pas des fusions HDR : N** | DNG ordinaires présents dans la sélection. |
 
