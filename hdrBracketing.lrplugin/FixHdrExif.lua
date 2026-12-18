@@ -279,16 +279,18 @@ local function readRecords(exe, paths, cache)
     return records, output, #missing
 end
 
--- Templates of the caption sentence, ^1 and ^2 left in place for Caption to fill.
+-- Templates of the caption sentence, ^1 and ^2 left in place for Caption to fill. They are
+-- passed to LOC as their own arguments: what LOC does with a ^1 it has no argument for is
+-- not documented, and LOC substitutes in one pass, so the "^1" put back stays as it is.
 local function captionWords()
     return {
-        lead = LOC "$$$/HdrBracketing/Caption/Lead=HDR merge of ^1 frames",
-        amplitude = LOC "$$$/HdrBracketing/Caption/Amplitude=range of +/- ^1 EV",
-        duration = LOC "$$$/HdrBracketing/Caption/Duration=shot in about ^1",
+        lead = LOC("$$$/HdrBracketing/Caption/Lead=HDR merge of ^1 frames", "^1"),
+        amplitude = LOC("$$$/HdrBracketing/Caption/Amplitude=range of +/- ^1 EV", "^1"),
+        duration = LOC("$$$/HdrBracketing/Caption/Duration=shot in about ^1", "^1"),
         underOneSecond = LOC "$$$/HdrBracketing/Caption/UnderOneSecond=shot in under a second",
-        seconds = LOC "$$$/HdrBracketing/Caption/Seconds=^1 s",
-        minutes = LOC "$$$/HdrBracketing/Caption/Minutes=^1 min",
-        minutesSeconds = LOC "$$$/HdrBracketing/Caption/MinutesSeconds=^1 min ^2 s",
+        seconds = LOC("$$$/HdrBracketing/Caption/Seconds=^1 s", "^1"),
+        minutes = LOC("$$$/HdrBracketing/Caption/Minutes=^1 min", "^1"),
+        minutesSeconds = LOC("$$$/HdrBracketing/Caption/MinutesSeconds=^1 min ^2 s", "^1", "^2"),
     }
 end
 
@@ -307,9 +309,15 @@ local function writeCaption(catalog, photo, verdict)
             log:info("    caption unchanged: " .. sentence)
             return false
         end
-        catalog:withWriteAccessDo(TITLE, function()
+        -- With a timeout, a write access not granted in time is not an error: the function is
+        -- not run and the status is "aborted".
+        local status = catalog:withWriteAccessDo(TITLE, function()
             photo:setRawMetadata("caption", caption)
         end, { timeout = 10 })
+        if status ~= "executed" then
+            log:info("    caption not written: write access " .. tostring(status))
+            return false
+        end
         log:info("    caption: " .. sentence)
         return true
     end)

@@ -299,4 +299,9 @@ Sur des copies, vérifier les points suivants :
 - une relance : pas de doublon, « Légendes écrites » absent du bilan ;
 - une séquence plafonnée à 30 s : « +/- 2 IL* » ;
 - un export JPEG : la phrase figure dans la description ;
-- `HdrBracketing.log` : la phrase écrite pour chaque DNG, sans `^1` resté tel quel.
+- `HdrBracketing.log` : la phrase écrite pour chaque DNG, sans `^1` resté tel quel ;
+- avec « Écrire automatiquement les modifications dans XMP » **activé** (Paramètres du
+  catalogue > Métadonnées) : quelques secondes après la fin, `exiftool -ExposureTime
+  -ExposureCompensation fichier.dng` donne toujours les valeurs de la vue centrée. Une écriture
+  automatique déclenchée par la légende ne doit pas avoir réécrit celles de la vue la plus
+  sombre (relecture finale de la branche, point Important 3).
