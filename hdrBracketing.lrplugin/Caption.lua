@@ -64,14 +64,16 @@ function Caption.marker(words)
 end
 
 -- The user's caption without the plugin's previous line, then the sentence on a line of its
--- own. The user's text keeps its own line separator.
+-- own. Lines are split on any separator (\r\n, \r or \n, even mixed), and joined again with
+-- the first one met in the user's text.
 function Caption.merge(existing, sentence, marker)
     if not existing or existing == "" then
         return sentence
     end
-    local separator = existing:match("\r\n") or existing:match("[\r\n]") or "\n"
+    local separator = existing:match("\r\n?") or existing:match("\n") or "\n"
     local kept = {}
-    for line in (existing .. separator):gmatch("(.-)" .. separator) do
+    local normalised = existing:gsub("\r\n?", "\n")
+    for line in (normalised .. "\n"):gmatch("(.-)\n") do
         if marker == "" or line:sub(1, #marker) ~= marker then
             kept[#kept + 1] = line
         end

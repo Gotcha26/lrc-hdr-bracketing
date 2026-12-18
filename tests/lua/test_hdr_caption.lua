@@ -58,6 +58,8 @@ check("merge only its own lines",
     Caption.merge("Fusion HDR de 7 vues.\nUn HDR réussi", S, M), "Un HDR réussi\n" .. S)
 check("merge keeps blank lines inside the user's text",
     Caption.merge("Paragraphe 1\n\nParagraphe 2", S, M), "Paragraphe 1\n\nParagraphe 2\n" .. S)
+check("merge with mixed line separators replaces its own line",
+    Caption.merge("a\r\nb\nFusion HDR de 5 vues.", S, M), "a\r\nb\r\n" .. S)
 check("merge with an empty marker removes nothing", Caption.merge("Le pont", S, ""), "Le pont\n" .. S)
 
 print(string.format("%d/%d passed", total - failures, total))

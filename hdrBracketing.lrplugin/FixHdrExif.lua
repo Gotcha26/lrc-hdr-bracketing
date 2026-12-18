@@ -408,6 +408,8 @@ local function processDng(catalog, exe, fixDate, dng, cache)
     local captioned = false
     if verdict.status == "fix" or verdict.status == "already_correct" then
         captioned = writeCaption(catalog, dng.photo, verdict)
+        -- Kept apart from the save: waiting for catalog write access would blur its timing.
+        timing = timing .. string.format(", caption %.2fs", elapsed())
     end
     if verdict.status ~= "fix" then
         return verdict.status, verdict.reason, nil, captioned

@@ -207,8 +207,15 @@ IPTC, qui part à l'export) une phrase qui caractérise le HDR :
 - La **durée** va de la première vue à la fin de la dernière. C'est un minimum : le traitement
   interne du boîtier après la dernière vue (réduction du bruit des poses longues, par exemple)
   n'est enregistré nulle part.
-- La légende est écrite pour les DNG corrigés et pour ceux qui étaient déjà corrects, pas pour
-  les DNG laissés tels quels.
+- La légende est écrite dès que la séquence du DNG est reconnue : pour les DNG corrigés, pour
+  ceux qui étaient déjà corrects, et pour ceux dont la correction échoue ensuite (la phrase
+  reste exacte). Un DNG dont la séquence n'est pas reconnue ne reçoit rien.
+- Sur un DNG déjà correct, la légende n'est écrite que dans le catalogue : Lightroom signale des
+  métadonnées à enregistrer. Les enregistrer dans le fichier (Ctrl+S, Cmd+S sous macOS) évite
+  de perdre la légende lors d'une future relecture du fichier. L'export, lui, la prend déjà en
+  compte.
+- La phrase suit la langue de Lightroom. Après un changement de langue, la phrase de l'ancienne
+  langue n'est plus reconnue : supprimez-la à la main.
 
 ##### Avant de lancer
 
