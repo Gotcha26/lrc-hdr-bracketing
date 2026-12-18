@@ -68,7 +68,9 @@ Une séquence de bracketing, pour le plugin, c'est :
 - en nombre impair, de 3 à 15 ;
 - aux expositions symétriques autour de la vue médiane, sans exposition répétée ;
 - dans un ordre de prise de vue connu : du plus sombre au plus clair, l'inverse, ou la vue
-  centrée d'abord puis les autres dans l'ordre.
+  centrée d'abord puis les autres dans l'ordre. Quand le boîtier enregistre l'ordre réglé
+  (Canon), seul celui-là est accepté : une séquence amputée de sa première vue ne peut plus se
+  confondre avec la fin de la précédente et le début de la suivante.
 
 **La vue centrée** est la vue d'exposition médiane. Ce n'est pas forcément la vue à 0 IL : avec
 une correction d'exposition réglée sur le boîtier, toute la séquence est décalée, et la vue
@@ -96,6 +98,10 @@ Empile chaque séquence trouvée dans les dossiers affichés, avec en haut de la
 
 - Être dans le module **Bibliothèque**.
 - Afficher **un ou plusieurs dossiers**, pas une collection : une pile appartient à un dossier.
+  Les sous-dossiers sont lus aussi, chaque dossier à part : une pile ne mélange jamais deux
+  dossiers.
+- Aucun filtre de la Bibliothèque ne doit masquer des vues, et les piles concernées ne doivent
+  pas être réduites : Lightroom ne sélectionne pas une photo qu'il n'affiche pas.
 - ExifTool doit être trouvé (voir [Réglages](#réglages)).
 
 ##### Déroulement
@@ -104,13 +110,16 @@ Empile chaque séquence trouvée dans les dossiers affichés, avec en haut de la
    empilées.
 2. Il annonce le nombre de séquences trouvées et demande confirmation : bouton **Empiler**.
 3. Pour chaque séquence, il sélectionne ses vues, la future photo du haut étant la photo
-   active, puis tape à votre place le raccourci d'empilement de Lightroom (Ctrl+G, Cmd+G sous
-   macOS). Lightroom place la photo active en haut de la pile.
-4. Il vérifie que la pile s'est bien formée avant de passer à la suivante.
+   active, et vérifie que Lightroom a bien tout sélectionné. Il tape alors à votre place le
+   raccourci d'empilement de Lightroom (Ctrl+G, Cmd+G sous macOS). Lightroom place la photo
+   active en haut de la pile.
+4. Il vérifie que la pile s'est bien formée, la bonne photo en haut, avant de passer à la
+   suivante.
 
 **⚠️ Pendant le traitement, ne touchez ni au clavier ni à la souris.** Le plugin pilote
 Lightroom comme vous le feriez : une frappe ou un clic au mauvais moment peut détourner le
-raccourci. La barre de progression de Lightroom permet d'annuler entre deux séquences.
+raccourci. La barre de progression de Lightroom permet d'annuler entre deux séquences : le
+bilan l'indique, et le plugin ne propose alors pas d'empiler les séries laissées de côté.
 
 ##### Bilan
 
@@ -119,6 +128,11 @@ raccourci. La barre de progression de Lightroom permet d'annuler entre deux séq
 | **Empilées : X sur Y** | X piles formées sur les Y séquences trouvées. |
 | **Vues bracketées laissées telles quelles : N** | Vues bracketées qui n'ont pas trouvé place dans une séquence certaine, ou qui sont déjà empilées avec des photos étrangères à leur séquence. Le bilan les regroupe par série, avec [sa raison](#pourquoi-une-série-est-laissée-de-côté) ; au-delà de 12 séries, la suite est dans le [journal](#le-journal). |
 | **Arrêt à *fichier* : la pile ne s'est pas formée** | Le plugin s'arrête à la première pile manquée, pour ne pas répéter une frappe égarée. Vérifier cette photo, puis relancer : les séquences déjà empilées sont ignorées. |
+| **Arrêt à *fichier* : Lightroom n'a pas sélectionné toutes les photos de la séquence** | Aucun raccourci n'a été envoyé. Retirer le filtre, développer les piles (Photo > Empilement > Développer toutes les piles) ou afficher les sous-dossiers (Bibliothèque > Afficher les photos dans les sous-dossiers), puis relancer. |
+| **Arrêt à *fichier* : la pile s'est formée, mais *photo* n'est pas en haut** | Lightroom a gardé le haut d'une pile existante, par exemple en y ajoutant un DNG fusionné. Sélectionner la photo citée, Photo > Empilement > Déplacer en haut de la pile, puis relancer. |
+| **Annulé** | La barre de progression a été annulée : les séquences restantes n'ont pas été empilées. |
+| **ExifTool n'a pas pu lire les photos de *dossier*** | Ce dossier n'a pas été examiné. Lire le message, puis vérifier ExifTool dans les [réglages](#réglages). |
+| **Fusions HDR rattachées à aucune séquence : N** | DNG fusionnés non empilés dont les vues sources sont introuvables ou ambiguës. Leurs noms sont dans le [journal](#le-journal). |
 
 ##### Pourquoi une série est laissée de côté
 
@@ -136,7 +150,8 @@ rencontrée. Des vues séparées de plus d'une minute forment des séries distin
 | ouverture ou ISO modifiés en cours de série | Seule la vitesse doit varier. |
 | la vue centrale n'est pas à 0 EV | L'exposition médiane n'est pas celle que le boîtier donne pour centrale. |
 | ordre de prise de vue inconnu | Ni −,0,+, ni +,0,−, ni la vue centrale d'abord. |
-| déjà empilée avec d'autres photos | Cette pile est la vôtre. |
+| déjà empilée avec d'autres photos | Cette pile est la vôtre. Les copies virtuelles des vues, que Lightroom empile avec leur original, ne comptent pas comme d'autres photos. |
+| empilée, mais *photo* n'est pas en haut de la pile | La séquence forme bien une pile, mais pas avec la vue centrée (ou le DNG fusionné) en haut. Grouper à nouveau n'y changerait rien : sélectionner la photo citée, puis Photo > Empilement > Déplacer en haut de la pile. |
 | pas de séquence complète et certaine | Aucune des causes ci-dessus n'a été identifiée. |
 
 ##### Empiler quand même
@@ -155,13 +170,17 @@ asymétriques restent telles quelles.
 
 ##### Les piles existantes
 
-- Une séquence **déjà empilée au complet** est ignorée.
+- Une séquence **déjà empilée au complet**, la bonne photo en haut, est ignorée.
+- Une séquence **empilée au complet avec une autre photo en haut** est signalée dans le bilan,
+  sans être touchée.
 - Une séquence **empilée sans son DNG fusionné** est complétée : le DNG rejoint la pile.
 - Une séquence dont une vue est **empilée avec d'autres photos** est laissée telle quelle :
-  cette pile est la vôtre.
+  cette pile est la vôtre. Les copies virtuelles de ses propres vues ne comptent pas.
 
-Le DNG fusionné est rattaché à sa séquence par le nom d'origine qu'il conserve, sinon par
-l'heure de prise de vue, quand une seule séquence correspond.
+Le DNG fusionné est rattaché à sa séquence par le nom d'origine qu'il conserve (extension
+comprise ou non : une vue convertie en DNG à l'import garde le nom de son fichier brut), sinon
+par l'heure de prise de vue, quand une seule séquence correspond. Un DNG qui ne trouve aucune
+séquence est compté dans le bilan.
 
 ---
 
@@ -174,7 +193,9 @@ Lightroom. Un message rappelle combien de séquences il reste et le raccourci à
 > Séquence sélectionnée, 11 restante(s) : empilez avec Ctrl+G
 
 On tape Ctrl+G (Cmd+G sous macOS), on relance la commande, et ainsi de suite. Mêmes conditions
-que l'empilement automatique : module Bibliothèque, dossiers affichés, ExifTool trouvé.
+que l'empilement automatique : module Bibliothèque, dossiers affichés, ExifTool trouvé. Si
+Lightroom n'a pas pu sélectionner toute la séquence (filtre, pile réduite, sous-dossiers
+masqués), un message le dit : n'empilez pas cette sélection.
 
 Utile quand l'empilement automatique échoue, sous macOS en cas de souci d'autorisations, ou
 simplement pour garder la main.
@@ -359,3 +380,7 @@ ont été trouvés (lignes `fix:`). C'est la pièce à joindre à une issue.
 | Aucune séquence de bracketing à empiler. | Tout est déjà empilé, ou aucune séquence certaine n'a été trouvée : le nombre de vues laissées de côté est indiqué. |
 | Cette version de Lightroom ne permet pas à un module d'enregistrer ni de relire les métadonnées… | La correction s'appuie sur deux fonctions de Lightroom vérifiées sur Lightroom Classic 16. Rien n'a été modifié. |
 | Arrêt à … : la pile ne s'est pas formée. | Lightroom a sans doute perdu le clavier (une autre fenêtre est passée devant). Vérifier la photo citée, puis relancer. |
+| Arrêt à … : Lightroom n'a pas sélectionné toutes les photos de la séquence… | Retirer le filtre de la Bibliothèque, développer les piles ou afficher les sous-dossiers, puis relancer. Aucun raccourci n'a été envoyé. |
+| Arrêt à … : la pile s'est formée, mais … n'est pas en haut. | Sélectionner la photo citée, Photo > Empilement > Déplacer en haut de la pile, puis relancer. |
+| Windows n'a pas laissé le module taper le raccourci d'empilement : PowerShell est restreint… | Le poste est verrouillé par son administrateur. Empiler avec « Sélectionner la séquence de bracketing suivante » et Ctrl+G. |
+| ExifTool n'a pas pu lire les photos de … | Le dossier cité n'a pas été examiné. Vérifier ExifTool dans les [réglages](#réglages) et lire le [journal](#le-journal). |

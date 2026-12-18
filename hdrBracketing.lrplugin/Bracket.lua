@@ -40,10 +40,18 @@ local function sameSettings(a, b)
     return math.abs(a.aperture - b.aperture) <= 0.01 * b.aperture and a.iso == b.iso
 end
 
+-- By capture time. Frames of the same time (no sub-seconds) keep the order of their file
+-- names, which a camera numbers in shooting order, then their input order: table.sort is not
+-- stable, and the shooting order decides what a sequence is.
 local function sortedByTime(frames)
-    local out = {}
-    for i, f in ipairs(frames) do out[i] = f end
-    table.sort(out, function(x, y) return x.time < y.time end)
+    local out, rank = {}, {}
+    for i, f in ipairs(frames) do out[i], rank[f] = f, i end
+    table.sort(out, function(x, y)
+        if x.time ~= y.time then return x.time < y.time end
+        local px, py = x.path or x.originalName, y.path or y.originalName
+        if px and py and px ~= py then return px < py end
+        return rank[x] < rank[y]
+    end)
     return out
 end
 
@@ -111,13 +119,39 @@ local function medianOf(frames, first, last)
     return sorted[math.floor((#sorted + 1) / 2)], sorted
 end
 
-local function strictlyMonotonic(frames, first, last)
+local function monotony(frames, first, last)
     local increasing, decreasing = true, true
     for i = first + 1, last do
         if frames[i].shutter <= frames[i - 1].shutter then increasing = false end
         if frames[i].shutter >= frames[i - 1].shutter then decreasing = false end
     end
+    return increasing, decreasing
+end
+
+local function strictlyMonotonic(frames, first, last)
+    local increasing, decreasing = monotony(frames, first, last)
     return increasing or decreasing
+end
+
+-- Does the window follow the shooting order the camera records ("0-+", "-0+" or "+0-")?
+-- Without it (other makes, or frames that disagree), any of the three orders is accepted.
+-- With it, a window cannot start in the middle of a sequence and end in the next one.
+local function inCameraOrder(frames, first, last, median)
+    local order = frames[first].aebSequence
+    if not order then
+        return strictlyMonotonic(frames, first, last)
+            or (frames[first] == median and strictlyMonotonic(frames, first + 1, last))
+    end
+    for i = first + 1, last do
+        if frames[i].aebSequence ~= order then return false end
+    end
+    if order == "0-+" then
+        return frames[first] == median and (monotony(frames, first + 1, last))
+    end
+    local increasing, decreasing = monotony(frames, first, last)
+    if order == "-0+" then return increasing end
+    if order == "+0-" then return decreasing end
+    return false
 end
 
 -- role: "darkest" (frames[index] must be the darkest of the window)
@@ -158,10 +192,7 @@ local function validWindow(frames, first, last, index, role, allowCapped)
     end
 
     -- Known shooting orders: -,0,+ / +,0,- / centre frame first, then the rest in order.
-    if strictlyMonotonic(frames, first, last) then
-        return true
-    end
-    return frames[first] == median and strictlyMonotonic(frames, first + 1, last)
+    return inCameraOrder(frames, first, last, median)
 end
 
 -- A window is bounded when no frame of the same burst sits right before or after it.
@@ -427,17 +458,17 @@ end
 
 -- Gives each merged HDR DNG to the sequence it was made from: sequence.merged lists them.
 -- By the original file name the DNG kept when a frame carries it; otherwise by capture time,
--- only when a single sequence fits. Returns the number of DNGs that found no sequence.
+-- only when a single sequence fits. Returns the number of DNGs that found no sequence, and them.
 function Bracket.attachMerged(sequences, dngs)
     for _, s in ipairs(sequences) do s.merged = {} end
-    local orphans = 0
+    local orphans, orphanList = 0, {}
     for _, dng in ipairs(dngs) do
         local target
         if dng.preservedName and dng.preservedName ~= "" then
-            local wanted = dng.preservedName:lower()
+            local wanted = baseName(dng.preservedName)
             for _, s in ipairs(sequences) do
                 for _, f in ipairs(s.frames) do
-                    if f.originalName and f.originalName:lower() == wanted then
+                    if f.originalName and baseName(f.originalName) == wanted then
                         target = s
                         break
                     end
@@ -462,9 +493,10 @@ function Bracket.attachMerged(sequences, dngs)
             target.merged[#target.merged + 1] = dng
         else
             orphans = orphans + 1
+            orphanList[#orphanList + 1] = dng
         end
     end
-    return orphans
+    return orphans, orphanList
 end
 
 -- Whether a file name is the one Lightroom gives to a merged HDR: "<name>-HDR.dng", or

@@ -363,6 +363,12 @@ est retenue. Une séquence incomplète n'est jamais empilée. Simulé sur deux d
 Un DNG est laissé tel quel, avec la raison dans le bilan, quand ses vues sources sont
 introuvables, quand la séquence est incomplète ou quand plusieurs séquences sont possibles.
 
+L'ordre réglé sur le boîtier (`AEBSequence`) est lu depuis la relecture de l'empilement : une
+fenêtre doit le suivre. Sans lui, une séquence amputée de sa première vue (ordre 0, −, +)
+laissait sa dernière vue, plus les deux premières de la séquence suivante, passer pour une
+séquence +, 0, −. Avec lui, cette fenêtre est refusée. Sans ce champ (autres marques), les
+trois ordres restent acceptés.
+
 Limite connue, sans le nombre de vues du boîtier : cinq vues à 1 IL d'écart (−2 à +2) suivies,
 dans la même rafale et aux mêmes réglages, de deux vues à +3 et +4 forment exactement une
 séquence de sept vues régulière. Aucun champ EXIF standard ne les distingue, et exiger un pas

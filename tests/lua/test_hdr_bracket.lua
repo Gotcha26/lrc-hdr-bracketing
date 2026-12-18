@@ -356,6 +356,7 @@ orphans = Bracket.attachMerged(seqs, {
 })
 check("foreign DNGs are not attached", #seqs[1].merged, 0)
 check("foreign DNGs are counted", orphans, 3)
+check("foreign DNGs are listed", #select(2, Bracket.attachMerged(seqs, { mergedOf(B, "x", { preservedName = "999_0003.CR2", time = 901 }) })), 1)
 
 -- Without names, a DNG that fits two back-to-back sequences is not guessed.
 seqs = (Bracket.findSequences(framesOf(stripNames(A), stripNames(shifted(A, 3.0, "784_")))))
@@ -551,6 +552,63 @@ end
 check("five plus two at +2.5, +3: refused", (fivePlusTwo({ 2.5, 3 })), "skipped")
 check("five plus two at +4, +6: refused", (fivePlusTwo({ 4, 6 })), "skipped")
 check("five plus two at +4, +6: not stacked", select(2, fivePlusTwo({ 4, 6 })), 0)
+
+-- Stacking review: Canon, 3 shots, order 0,-,+, the first frame of sequence A deleted. The
+-- window {A+, B0, B-} reads as a "+,0,-" sequence; the camera says it shoots 0,-,+.
+local function aebFrame(id, time, shutter, aeb, order)
+    return { id = id, time = time, shutter = shutter, aperture = 8, iso = 100, bias = aeb,
+        autoBracket = true, aebValue = aeb, aebShotCount = 3, aebSequence = order }
+end
+local function neighbours(order)
+    return {
+        aebFrame("A-", 1.0, 1 / 240, -2, order), aebFrame("A+", 1.3, 1 / 15, 2, order),
+        aebFrame("B0", 4.0, 1 / 60, 0, order), aebFrame("B-", 4.2, 1 / 240, -2, order),
+        aebFrame("B+", 4.5, 1 / 15, 2, order),
+    }
+end
+local function idsOf(sequences)
+    local out = {}
+    for _, s in ipairs(sequences) do
+        local ids = {}
+        for _, f in ipairs(s.frames) do ids[#ids + 1] = f.id end
+        out[#out + 1] = table.concat(ids, ",")
+    end
+    return table.concat(out, " ")
+end
+check("camera order: no stack across two sequences, B found",
+    idsOf((Bracket.findSequences(neighbours("0-+")))), "B0,B-,B+")
+local bOnly = neighbours("0-+")
+table.remove(bOnly, 1)
+table.remove(bOnly, 1)
+check("camera order: an intact sequence is still found", idsOf((Bracket.findSequences(bOnly))), "B0,B-,B+")
+check("camera order: a +,0,- camera keeps its order",
+    idsOf((Bracket.findSequences({ aebFrame("X+", 1, 1 / 15, 2, "+0-"), aebFrame("X0", 1.2, 1 / 60, 0, "+0-"),
+        aebFrame("X-", 1.4, 1 / 240, -2, "+0-") }))), "X+,X0,X-")
+-- The EXIF fix shares the windows: from B0 as centre, only B's own window is left.
+local groupB = Bracket.findGroup(neighbours("0-+"), 3, "centre")
+check("camera order: the fix finds B alone", groupB and idsOf({ { frames = groupB } }), "B0,B-,B+")
+
+-- A merged DNG made from frames converted to DNG at import keeps the raw file name.
+local converted = copy(B)
+for _, f in ipairs(converted.frames) do f.originalName = f.originalName:gsub("%.CR2$", ".dng") end
+local convertedSeqs = Bracket.findSequences(converted.frames)
+Bracket.attachMerged(convertedSeqs, { { id = "dngB", preservedName = "783_8310.CR2", time = 9999 } })
+check("attach by name, other extension", convertedSeqs[1] and #convertedSeqs[1].merged, 1)
+
+-- Frames with the same capture time (no sub-seconds) keep their file order, whatever the input order.
+local sameSecond = {}
+for i, shutter in ipairs({ 0.005, 0.02, 0.08 }) do
+    sameSecond[i] = { id = i, time = 10, shutter = shutter, aperture = 8, iso = 100, bias = 0,
+        autoBracket = true, path = string.format("D:/p/IMG_%04d.CR2", i) }
+end
+local stableOrder = true
+for _, order in ipairs({ { 3, 1, 2 }, { 2, 3, 1 }, { 3, 2, 1 }, { 1, 3, 2 } }) do
+    local input = {}
+    for k, i in ipairs(order) do input[k] = sameSecond[i] end
+    local found = Bracket.findSequences(input)
+    if idsOf(found) ~= "1,2,3" then stableOrder = false end
+end
+check("same capture time: file order", stableOrder, true)
 
 -- Names of merged HDR files, used to find them when nothing is selected.
 check("name: -HDR.dng", Bracket.isMergedHdrName("783_0412-HDR.dng"), true)
