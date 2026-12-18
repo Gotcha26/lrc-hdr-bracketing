@@ -219,6 +219,38 @@ function Bracket.centre(group)
     return (medianOf(group, 1, #group))
 end
 
+-- What the caption says about a sequence: { count, amplitude, asymmetric, duration }.
+-- amplitude: the larger of the dark and bright spreads from the centre frame, in EV - the
+-- range the photographer asked for, even when the camera capped one side (30 s limit).
+-- asymmetric: the two sides differ by more than the symmetry tolerance. duration: seconds
+-- from the first frame to the end of the last one, a minimum (in-camera processing after
+-- the last frame is not recorded). amplitude or duration is nil when a value is missing.
+function Bracket.summary(group, centre)
+    local summary = { count = #group, asymmetric = false }
+    local dark, bright, measured, timed = 0, 0, centre.shutter ~= nil, true
+    for _, f in ipairs(group) do
+        if measured and f.shutter then
+            local ev = Bracket.evDiff(f.shutter, centre.shutter)
+            dark, bright = math.min(dark, ev), math.max(bright, ev)
+        else
+            measured = false
+        end
+        if not f.time then timed = false end
+    end
+    if measured then
+        summary.amplitude = math.max(-dark, bright)
+        summary.asymmetric = math.abs(-dark - bright) > SYMMETRY_EV
+    end
+    if timed and #group > 0 then
+        local sorted = sortedByTime(group)
+        local last = sorted[#sorted]
+        if last.shutter then
+            summary.duration = last.time - sorted[1].time + last.shutter
+        end
+    end
+    return summary
+end
+
 -- A left over series the user may stack anyway: on top, the frame the camera gives as centred
 -- (AEB value 0), else the median exposure.
 function Bracket.forcedSequence(frames)
@@ -476,14 +508,14 @@ function Bracket.decide(dng, frames, opts)
     local dateIsCentre = dng.time and math.abs(dng.time - centre.time) < 0.011
 
     if shutterIsCentre and biasIsCentre and (dateIsCentre or not opts.fixDate) then
-        return { status = "already_correct", centre = centre }
+        return { status = "already_correct", centre = centre, group = group }
     end
 
     if not shutterIsCentre and not (dng.shutter and sameExposure(dng.shutter, darkest.shutter)) then
         return skipped("darkest_mismatch")
     end
 
-    return { status = "fix", centre = centre }
+    return { status = "fix", centre = centre, group = group }
 end
 
 return Bracket

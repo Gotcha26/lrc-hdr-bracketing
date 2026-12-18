@@ -1,302 +1,318 @@
-# HDR Bracketing pour Lightroom Classic
+[Read the FR version 🇫🇷](LISEZMOI.md)
 
-Un module externe pour Lightroom Classic qui range vos séquences de bracketing en piles, la
-bonne vue en haut, et qui redonne à vos DNG fusionnés l'exposition de la vue centrée, et non
-celle de la vue la plus sombre.
+# HDR Bracketing for Lightroom Classic
+
+A Lightroom Classic plug-in that groups your exposure bracketing sequences into stacks, with
+the right frame on top, and gives your merged DNGs back the exposure of the centre frame
+instead of that of the darkest one. Along the way, it captions each HDR with the frame count,
+range and duration of its sequence, readable by everyone, all the way to export.
 
 ---
 
-## Sommaire
+## Contents
 
-- [Pour qui ?](#pour-qui-)
-- [Ce que ça ne fait pas](#ce-que-ça-ne-fait-pas)
-- [Le défi](#le-défi)
-- [La solution](#la-solution)
-- [Démarrage rapide](#démarrage-rapide)
+- [Who is it for?](#who-is-it-for)
+- [What it does not do](#what-it-does-not-do)
+- [The challenge](#the-challenge)
+- [The solution](#the-solution)
+- [Quick start](#quick-start)
 - [Installation](#installation)
-- [Réglages](#réglages)
-- [Structure des fichiers](#structure-des-fichiers)
-- [Pour aller plus loin](#pour-aller-plus-loin)
+- [Settings](#settings)
+- [File structure](#file-structure)
+- [Going further](#going-further)
 - [FAQ](#faq)
-- [Crédits](#crédits)
-- [Licence](#licence)
+- [Credits](#credits)
+- [License](#license)
 
 ---
 
-## Pour qui ?
+## Who is it for?
 
-Pour les photographes qui shootent en bracketing d'exposition (AEB) et fusionnent leurs
-séquences avec la Fusion HDR de Lightroom Classic :
+For photographers who shoot exposure bracketing (AEB) and merge their sequences with
+Lightroom Classic's HDR Photo Merge:
 
-- vous voulez que la photo affichée en haut de chaque pile soit la vue « normale » de la
-  séquence, pas la plus sombre ni la plus claire ;
-- vous triez, filtrez ou exportez vos photos d'après leur vitesse ou leur correction
-  d'exposition, et les DNG fusionnés faussent ces valeurs ;
-- vous avez des dizaines de séquences par sortie et pas envie de les empiler une par une.
-
----
-
-## Ce que ça ne fait pas
-
-- **Pas de fusion automatique.** La Fusion HDR reste un geste manuel, parce que ses réglages
-  (alignement, suppression des fantômes) se décident pile par pile. Le plugin prépare le
-  terrain avant la fusion, puis remet les métadonnées en ordre après.
-- **Pas de modification des fichiers bruts.** Seuls les DNG fusionnés sont réécrits, jamais
-  les vues sources.
-- **Pas de devinette.** Quand une séquence n'est pas délimitée avec certitude, le plugin
-  s'abstient et le dit dans son bilan. Une mauvaise vue centrée serait pire qu'aucune
-  correction.
-
-Il ne fait pas non plus le café, mais il vous laisse le temps de le boire.
+- you want the photo shown on top of each stack to be the "normal" frame of the sequence, not
+  the darkest or the brightest one;
+- you sort, filter or export your photos by shutter speed or exposure compensation, and merged
+  DNGs skew those values;
+- you shoot dozens of sequences per outing and would rather not stack them one by one;
+- you publish your HDRs and want each one to say how it was made, without typing it.
 
 ---
 
-## Le défi
+## What it does not do
 
-Lors d'une Fusion HDR, Lightroom Classic recopie dans le `-HDR.dng` la vitesse et la correction
-d'exposition de **la vue la plus sombre** de la séquence. Exemple réel, séquence de 7 vues
-d'un Canon EOS-1D X :
+- **No automatic merging.** HDR Photo Merge stays a manual step, because its settings
+  (alignment, deghosting) are decided stack by stack. The plug-in prepares the ground before
+  the merge, then puts the metadata back in order afterwards.
+- **No changes to raw files.** Only merged DNGs are rewritten, never the source frames.
+- **No guessing.** When a sequence cannot be delimited with certainty, the plug-in leaves it
+  alone and says so in its report. A wrong centre frame would be worse than no correction.
 
-| | Vitesse | Correction d'exposition |
+It does not make coffee either, but it leaves you time to drink it.
+
+---
+
+## The challenge
+
+When merging to HDR, Lightroom Classic copies into the `-HDR.dng` the shutter speed and
+exposure compensation of **the darkest frame** of the sequence. A real example, a 7-frame
+sequence from a Canon EOS-1D X:
+
+| | Shutter speed | Exposure compensation |
 | --- | :---: | :---: |
-| Vue centrée de la séquence | 1/640 s | 0 |
-| Vue la plus sombre | 1/5000 s | −3 |
-| DNG fusionné par Lightroom | **1/5000 s** | **−3** |
+| Centre frame of the sequence | 1/640 s | 0 |
+| Darkest frame | 1/5000 s | −3 |
+| DNG merged by Lightroom | **1/5000 s** | **−3** |
 
-Le panneau Métadonnées affiche donc −3 IL pour une image qui représente la scène entière.
-Rien dans la sélection ni dans la photo active ne permet d'orienter Lightroom vers la vue
-centrée : la seule voie est de corriger le DNG après la fusion.
+The Metadata panel therefore shows −3 EV for an image that stands for the whole scene. Nothing
+in the selection or the active photo steers Lightroom towards the centre frame: the only way is
+to correct the DNG after the merge.
 
-Ce comportement est constant : 12 fusions sur 12 mesurées, dans les trois ordres de prise de vue
-du boîtier. La date de prise de vue du DNG est elle aussi décalée, sur la dernière seconde de la
-rafale.
+This behaviour is consistent: 12 merges out of 12 measured, in the camera's three sequence
+orders. The capture date of the DNG is off too, set to the last second of the burst.
 
-Côté piles, le SDK de Lightroom ne sait pas empiler des photos déjà au catalogue. Empiler à la
-main 12 séquences de 7 vues, en choisissant chaque fois la bonne photo active, devient vite
-fastidieux.
+As for stacks, the Lightroom SDK cannot stack photos that are already in the catalog. Stacking
+12 sequences of 7 frames by hand, picking the right active photo each time, soon gets tedious.
 
-L'histoire complète, des premières mesures aux choix écartés, est racontée dans
-[Pourquoi ce plugin](docs/pourquoi-ce-plugin.md).
+The full story, from the first measurements to the options that were ruled out, is told (in
+French) in [Pourquoi ce plugin](docs/pourquoi-ce-plugin.md).
 
 ---
 
-## La solution
+## The solution
 
-Trois commandes, dans le menu Bibliothèque > Modules externes supplémentaires > HDR Bracketing,
-qui suivent l'ordre du travail :
+Three commands, in Library > Plug-in Extras > HDR Bracketing, following the order of the work:
 
 ```mermaid
 flowchart LR
-    A[Import] --> B["Empiler les<br/>séquences"]
-    B --> C["Fusion HDR<br/>à la main"]
-    C --> D["Corriger les EXIF<br/>→ vue centrée"]
-    A -. ou, une par une .-> F["Sélectionner la<br/>séquence suivante<br/>+ Ctrl+G"]
+    A[Import] --> B["Stack the<br/>sequences"]
+    B --> C["HDR merge<br/>by hand"]
+    C --> D["Fix EXIF<br/>→ centre frame<br/>+ HDR caption"]
+    A -. or, one at a time .-> F["Select next<br/>sequence<br/>+ Ctrl+G"]
     F -.-> C
 ```
 
-| Commande | Ce qu'elle fait |
+| Command | What it does |
 | --- | --- |
-| **Empiler les séquences de bracketing** | Détecte les séquences des dossiers affichés et empile chacune, vue centrée en haut (ou le DNG fusionné s'il existe déjà). |
-| **Corriger les EXIF des HDR** | Pour chaque DNG fusionné, retrouve sa séquence et y copie la vitesse, la correction d'exposition et, au choix, la date de la vue centrée. Sans sélection, va chercher lui-même les `-HDR.dng` affichés. |
-| **Sélectionner la séquence de bracketing suivante** | Sélectionne la prochaine séquence non empilée, vue centrée active : il ne reste qu'à taper Ctrl+G (Cmd+G sous macOS). |
+| **Stack bracket sequences** | Finds the sequences of the folders shown and stacks each one, centre frame on top (or the merged DNG if it already exists). |
+| **Fix EXIF of merged HDR photos** | For each merged DNG, finds its sequence and copies into it the shutter speed, the exposure compensation and, optionally, the date of the centre frame. Adds the frame count, range and duration of the sequence to its caption. With nothing selected, finds the `-HDR.dng` files shown by itself. |
+| **Select next bracket sequence** | Selects the next sequence not yet stacked, centre frame active: all that is left is to press Ctrl+G (Cmd+G on macOS). |
 
-**La vue centrée**, c'est l'exposition médiane de la séquence, pas « la vue à 0 IL ». Avec une
-correction de +1 réglée sur le boîtier, toute la séquence est décalée : le plugin retient alors
-la vue du milieu, à +1, et écrit +1 dans le DNG.
+**The centre frame** is the median exposure of the sequence, not "the frame at 0 EV". With a
++1 compensation set on the camera, the whole sequence is shifted: the plug-in then keeps the
+middle frame, at +1, and writes +1 into the DNG.
+
+**The HDR caption.** Each corrected DNG gets in its caption (the IPTC description, carried over
+on export and by online galleries) a sentence that describes it:
+
+> HDR merge of 7 frames, range of +/- 3 EV, shot in about 2 s.
+
+The sentence is added after your own text, without touching it, and is updated rather than
+repeated when the command runs again. A sequence where the camera capped one side (exposure
+limited to 30 s) keeps its intended range, marked with an asterisk: "+/- 2 EV*". The duration
+runs from the first frame to the end of the last one: it is a minimum, since the camera's
+in-camera processing is recorded nowhere. The sentence follows the language of Lightroom.
+Details (in French) in the [user guide](docs/mode-emploi.md#corriger-les-exif-des-hdr).
 
 ---
 
-## Démarrage rapide
+## Quick start
 
-1. [Installer](#installation) le plugin et ExifTool.
-2. Dans la Bibliothèque, afficher le dossier qui contient les séquences.
-3. Lancer **Empiler les séquences de bracketing**, confirmer, puis ne plus toucher au clavier
-   ni à la souris jusqu'au bilan.
-4. Fusionner les piles qui le méritent (Photo > Fusion de photos > HDR).
-5. Lancer **Corriger les EXIF des HDR** sans sélectionner de DNG : le plugin trouve seul les
-   `-HDR.dng` du dossier, même rangés dans une pile repliée, et demande confirmation (voir
-   [Quels DNG sont corrigés ?](#quels-dng-sont-corrigés-)). Lightroom demande ensuite de
-   confirmer la relecture des métadonnées : cocher « Ne plus afficher » évite une confirmation
-   par photo.
+1. [Install](#installation) the plug-in and ExifTool.
+2. In the Library, show the folder that holds the sequences.
+3. Run **Stack bracket sequences**, confirm, then keep your hands off the keyboard and mouse
+   until the report shows up.
+4. Merge the stacks worth it (Photo > Photo Merge > HDR).
+5. Run **Fix EXIF of merged HDR photos** with no DNG selected: the plug-in finds the
+   `-HDR.dng` files of the folder by itself, even inside a collapsed stack, and asks for
+   confirmation (see [Which DNGs are fixed?](#which-dngs-are-fixed)). Lightroom then asks to
+   confirm reading the metadata: ticking "Don't show again" avoids one confirmation per photo.
 
-##### Quels DNG sont corrigés ?
+##### Which DNGs are fixed?
 
-| Au lancement | DNG traités |
+| At launch | DNGs processed |
 | --- | --- |
-| **La sélection contient des DNG** | Les DNG de la sélection, quel que soit leur nom. C'est la voie pour un DNG fusionné que vous avez renommé. |
-| **Rien n'est sélectionné, ou la sélection ne contient aucun DNG** | Les DNG dont le nom se termine par **`-HDR.dng`** (ou `-HDR-2.dng`, `-HDR-3.dng`… pour une photo fusionnée plusieurs fois), dans les dossiers ou collections affichés, piles repliées comprises. Le plugin annonce combien il en a trouvé et attend votre accord avant d'écrire quoi que ce soit. |
+| **The selection holds DNGs** | The DNGs of the selection, whatever their name. This is the way for a merged DNG you renamed. |
+| **Nothing is selected, or the selection holds no DNG** | The DNGs whose name ends in **`-HDR.dng`** (or `-HDR-2.dng`, `-HDR-3.dng`… for a photo merged several times), in the folders or collections shown, collapsed stacks included. The plug-in says how many it found and waits for your go-ahead before writing anything. |
 
-Le nom ne sert qu'à repérer les candidats : c'est le nom que Lightroom donne à toute fusion HDR,
-et le filtrer évite de faire lire par ExifTool chaque DNG du dossier. La décision finale revient
-toujours aux EXIF : un `-HDR.dng` qui n'est pas une fusion HDR est compté dans « Ignorés », et
-un DNG déjà corrigé dans « Déjà corrects ». Le motif n'est donc pas un réglage : il suit
-Lightroom, et un nom différent se traite par la sélection.
+The name only serves to spot candidates: it is the name Lightroom gives every HDR merge, and
+filtering on it avoids having ExifTool read every DNG of the folder. The final decision always
+rests with the EXIF data: a `-HDR.dng` that is not an HDR merge is counted under "Ignored", and
+an already corrected DNG under "Already correct". The pattern is therefore not a setting: it
+follows Lightroom, and a different name is handled through the selection.
 
-Le détail de chaque commande, de ses bilans et de ses messages est dans le
-[mode d'emploi](docs/mode-emploi.md).
+Each command, its reports and its messages are detailed in the
+[user guide](docs/mode-emploi.md) (in French).
 
 ---
 
 ## Installation
 
-##### Le plugin
+##### The plug-in
 
-1. Télécharger l'archive `hdrBracketing-lrplugin-vX.Y.Z.zip` de la
-   [dernière release](https://github.com/Gotcha26/lrc-hdr-bracketing/releases/latest) et la
-   décompresser où vous voulez la garder. Sans release publiée, cloner le dépôt fait aussi
-   l'affaire.
-2. Dans Lightroom Classic : Fichier > Gestionnaire de modules externes > Ajouter, puis choisir
-   le dossier `hdrBracketing.lrplugin`.
+1. Download the `hdrBracketing-lrplugin-vX.Y.Z.zip` archive from the
+   [latest release](https://github.com/Gotcha26/lrc-hdr-bracketing/releases/latest) and unzip
+   it wherever you want to keep it. Without a published release, cloning the repository works
+   too.
+2. In Lightroom Classic: File > Plug-in Manager > Add, then choose the
+   `hdrBracketing.lrplugin` folder.
 
 ##### ExifTool
 
-Les trois commandes ont besoin d'[ExifTool](https://exiftool.org/), qui lit les données du
-bracketing et réécrit les DNG. Il n'est pas livré avec le plugin : il s'installe à part.
+All three commands need [ExifTool](https://exiftool.org/), which reads the bracketing data and
+rewrites the DNGs. It is not shipped with the plug-in: it is installed separately.
 
-- **Windows** : télécharger l'archive Windows, puis renommer `exiftool(-k).exe` en
-  `exiftool.exe`. Le plugin refuse la version `(-k)`, qui attend l'appui d'une touche avant de
-  se fermer et bloquerait Lightroom.
-- **macOS** : l'installateur officiel ou Homebrew. Le plugin cherche ExifTool dans
-  `/usr/local/bin`, `/opt/homebrew/bin` et `/opt/local/bin`, car Lightroom ne voit pas le
-  `PATH` de votre terminal.
+- **Windows**: download the Windows archive, then rename `exiftool(-k).exe` to
+  `exiftool.exe`. The plug-in refuses the `(-k)` version, which waits for a key press before
+  closing and would block Lightroom.
+- **macOS**: the official installer or Homebrew. The plug-in looks for ExifTool in
+  `/usr/local/bin`, `/opt/homebrew/bin` and `/opt/local/bin`, because Lightroom does not see
+  your terminal's `PATH`.
 
-Si ExifTool n'est pas trouvé tout seul, indiquez son chemin dans les [réglages](#réglages).
+If ExifTool is not found on its own, set its path in the [settings](#settings).
 
 ---
 
-## Réglages
+## Settings
 
-Dans Fichier > Gestionnaire de modules externes > HDR Bracketing. La section **À propos**
-résume ce que fait le plugin, donne sa version et ouvre le mode d'emploi, la page du projet ou
-les issues. La section **Réglages** :
+In File > Plug-in Manager > HDR Bracketing. The **About** section sums up what the plug-in
+does, gives its version and opens the user guide, the project page or the issues. The
+**Settings** section:
 
-| Réglage | Par défaut | Rôle |
+| Setting | Default | Purpose |
 | --- | :---: | --- |
-| **Chemin d'ExifTool** | vide | Vide : ExifTool installé sur le système. Sinon, le fichier choisi avec **Parcourir...** ; **Vérifier** indique s'il est trouvé. |
-| **Corriger aussi la date de prise de vue** | coché | Copie aussi dans le DNG la date et l'heure de la vue centrée, au centième de seconde. Lightroom y met la dernière seconde de la rafale. |
+| **ExifTool path** | empty | Empty: ExifTool installed on the system. Otherwise, the file chosen with **Browse...**; **Check** tells whether it is found. |
+| **Also fix the capture date** | ticked | Also copies into the DNG the date and time of the centre frame, to the hundredth of a second. Lightroom puts the last second of the burst there. |
 
 ---
 
-## Structure des fichiers
+## File structure
 
 ```
 lrc-hdr-bracketing/
-├── hdrBracketing.lrplugin/        le plugin, à ajouter dans Lightroom
-│   ├── Info.lua                   déclaration du plugin et de ses menus
-│   ├── StackSequences.lua         commande « Empiler les séquences de bracketing »
-│   ├── SelectNextSequence.lua     commande « Sélectionner la séquence de bracketing suivante »
-│   ├── FixHdrExif.lua             commande « Corriger les EXIF des HDR »
-│   ├── Bracket.lua                découpage des séquences et choix de la vue centrée
-│   ├── Sequences.lua              recherche des séquences à empiler dans les dossiers
-│   ├── ExifTool.lua               appels à ExifTool
-│   ├── Keys.lua                   envoi du raccourci d'empilement (Windows, macOS)
-│   ├── StackShortcut.applescript  raccourci d'empilement sous macOS
-│   ├── PluginInfoProvider.lua     page du Gestionnaire de modules externes (à propos, réglages)
-│   └── TranslatedStrings_fr.txt   interface en français
-├── docs/
-│   ├── pourquoi-ce-plugin.md      le besoin, les mesures, les choix
-│   ├── mode-emploi.md             mode d'emploi complet
-│   └── hdr-bracketing.md          mesures et notes de conception
-└── tests/lua/                     tests LuaJIT de la logique pure
+├── hdrBracketing.lrplugin/        the plug-in, to add in Lightroom
+│   ├── Info.lua                   plug-in and menu declaration
+│   ├── StackSequences.lua         "Stack bracket sequences" command
+│   ├── SelectNextSequence.lua     "Select next bracket sequence" command
+│   ├── FixHdrExif.lua             "Fix EXIF of merged HDR photos" command
+│   ├── Bracket.lua                sequence splitting and centre frame choice
+│   ├── Caption.lua                caption sentence of an HDR (frames, range, duration)
+│   ├── Sequences.lua              search for sequences to stack in the folders
+│   ├── ExifTool.lua               calls to ExifTool
+│   ├── Keys.lua                   sending the stack shortcut (Windows, macOS)
+│   ├── StackShortcut.applescript  stack shortcut on macOS
+│   ├── PluginInfoProvider.lua     Plug-in Manager page (about, settings)
+│   └── TranslatedStrings_fr.txt   French interface
+├── docs/                          documentation, in French
+│   ├── pourquoi-ce-plugin.md      the need, the measurements, the choices
+│   ├── mode-emploi.md             full user guide
+│   └── hdr-bracketing.md          measurements and design notes
+├── README.md                      this page
+├── LISEZMOI.md                    this page, in French
+└── tests/lua/                     LuaJIT tests of the pure logic
 ```
 
 ---
 
-## Pour aller plus loin
+## Going further
 
-- [Pourquoi ce plugin](docs/pourquoi-ce-plugin.md) : le besoin de départ, ce qui a été mesuré,
-  pourquoi Lightroom ne peut pas être corrigé à la source, ce qui a été écarté.
-- [Mode d'emploi](docs/mode-emploi.md) : chaque commande en détail, les bilans, les messages,
-  le journal, macOS.
-- [Mesures et conception](docs/hdr-bracketing.md) : ce que Lightroom écrit vraiment dans un DNG
-  fusionné, les critères de reconnaissance d'une séquence, les limites du SDK.
+The documentation is written in French.
 
-##### Développement
+- [Pourquoi ce plugin](docs/pourquoi-ce-plugin.md) (why this plug-in): the original need, what
+  was measured, why Lightroom cannot be fixed at the source, what was ruled out.
+- [Mode d'emploi](docs/mode-emploi.md) (user guide): each command in detail, the reports, the
+  messages, the log, macOS.
+- [Mesures et conception](docs/hdr-bracketing.md) (measurements and design): what Lightroom
+  really writes into a merged DNG, the criteria for recognising a sequence, the SDK's limits.
 
-Les tests se lancent depuis la racine du dépôt, avec LuaJIT :
+##### Development
+
+The tests run from the repository root, with LuaJIT:
 
 ```bash
 luajit tests/lua/test_hdr_bracket.lua
+luajit tests/lua/test_hdr_caption.lua
 luajit tests/lua/test_hdr_exiftool.lua
 luajit tests/lua/test_hdr_keys.lua
 ```
 
-Ils couvrent le découpage des séquences, les appels à ExifTool et la lecture de la réponse
-d'`osascript`. Les commandes elles-mêmes ne se vérifient que dans Lightroom.
+They cover sequence splitting, the caption, the calls to ExifTool and the parsing of
+`osascript`'s answer. The commands themselves can only be checked in Lightroom.
 
-Pour essayer le code du dépôt sans le recopier, un lien vers le dossier du plugin dans le
-dossier des modules de Lightroom suffit (Windows, jonction, sans droits d'administrateur) :
+To try the repository's code without copying it, a link to the plug-in folder in Lightroom's
+modules folder is enough (Windows, junction, no administrator rights needed):
 
 ```powershell
-New-Item -ItemType Junction -Path "$env:APPDATA\Adobe\Lightroom\Modules\hdrBracketing.lrplugin" -Target "<dépôt>\hdrBracketing.lrplugin"
+New-Item -ItemType Junction -Path "$env:APPDATA\Adobe\Lightroom\Modules\hdrBracketing.lrplugin" -Target "<repository>\hdrBracketing.lrplugin"
 ```
 
-Après une modification du code Lua, **Recharger le module externe** (Gestionnaire de modules
-externes) suffit. Mais ce rechargement fait perdre les traductions : l'interface du plugin
-repasse en anglais jusqu'au prochain redémarrage de Lightroom. Après une modification de
-`TranslatedStrings_fr.txt`, ou pour vérifier les textes, redémarrer Lightroom.
+After a change to the Lua code, **Reload Plug-in** (Plug-in Manager) is enough. But reloading
+drops the translations: the plug-in's interface falls back to English until Lightroom is
+restarted. After a change to `TranslatedStrings_fr.txt`, or to check the texts, restart
+Lightroom.
 
-La seule source du numéro de version est le tag de release `vX.Y.Z` : `Info.lua` porte `0.0.0`
-dans le dépôt, et `release.yml` y injecte le numéro du tag, lance les contrôles et joint
-l'archive à la release.
+The only source of the version number is the `vX.Y.Z` release tag: `Info.lua` holds `0.0.0` in
+the repository, and `release.yml` injects the tag's number into it, runs the checks and attaches
+the archive to the release.
 
 ---
 
 ## FAQ
 
-**Quels boîtiers sont pris en charge ?**
-La détection s'appuie sur l'EXIF standard (mode d'exposition « Auto bracket », vitesse,
-ouverture, sensibilité, heure). Chez Canon, le nombre de vues et l'écart de chaque vue
-fournis par le boîtier rendent le découpage plus sûr, et le bracketing est aussi reconnu en
-mode Manuel (M), où l'EXIF standard indique « Manuel » au lieu de « Auto bracket ». Seul un Canon EOS-1D X a été mesuré,
-dans ses trois ordres de séquence : les essais sur d'autres boîtiers sont
-[les bienvenus](https://github.com/Gotcha26/lrc-hdr-bracketing/issues/7).
+**Which cameras are supported?**
+Detection relies on standard EXIF data (exposure mode "Auto bracket", shutter speed, aperture,
+ISO, time). On Canon, the frame count and the offset of each frame given by the camera make
+the splitting safer, and bracketing is also recognised in Manual mode (M), where standard EXIF
+says "Manual" instead of "Auto bracket". Only a Canon EOS-1D X has been measured, in its three
+sequence orders: tests on other cameras are
+[welcome](https://github.com/Gotcha26/lrc-hdr-bracketing/issues/7).
 
-**Et sous macOS ?**
-Le code existe (raccourci Cmd+G envoyé par AppleScript) mais n'a encore jamais tourné sur un
-Mac. macOS demandera deux autorisations la première fois ; le
-[mode d'emploi](docs/mode-emploi.md#sous-macos) les détaille.
+**What about macOS?**
+The code exists (Cmd+G shortcut sent through AppleScript) but has never run on a Mac yet. macOS
+will ask for two permissions the first time; the
+[user guide](docs/mode-emploi.md#sous-macos) (in French) details them.
 
-**Une séquence n'a pas été empilée, pourquoi ?**
-Elle était incomplète, ses vues ne formaient pas une séquence certaine, ou l'une d'elles était
-déjà dans une pile avec d'autres photos : cette pile vous appartient, le plugin n'y touche
-pas. Le bilan compte ces vues dans « Vues bracketées laissées telles quelles » et nomme chaque
-série avec [sa raison](docs/mode-emploi.md#pourquoi-une-série-est-laissée-de-côté) ; la liste
-complète des fichiers est dans le [journal](docs/mode-emploi.md#le-journal).
+**A sequence was not stacked, why?**
+It was incomplete, its frames did not form a certain sequence, or one of them was already in a
+stack with other photos: that stack is yours, the plug-in leaves it alone. The report counts
+these frames under "Bracketed frames left alone" and names each series with
+[its reason](docs/mode-emploi.md#pourquoi-une-série-est-laissée-de-côté); the full list of
+files is in the [log](docs/mode-emploi.md#le-journal).
 
-**Faut-il que les vues sources soient dans le même dossier que le DNG ?**
-Non. La correction cherche d'abord dans le dossier du DNG, puis dans tout le catalogue autour
-de la date de prise de vue, piles repliées comprises. Les vues doivent en revanche être au
-catalogue.
+**Do the source frames have to be in the same folder as the DNG?**
+No. The correction looks first in the DNG's folder, then in the whole catalog around the
+capture date, collapsed stacks included. The frames must, however, be in the catalog.
 
-**Puis-je relancer la correction sur des DNG déjà corrigés ?**
-Oui : ils apparaissent dans « Déjà corrects » et ne sont pas réécrits.
+**Can I run the correction again on DNGs already fixed?**
+Yes: they show up under "Already correct" and are not rewritten. Only their caption is
+completed if needed.
 
 ---
 
-## Crédits
+## Credits
 
-- Développement : Gotcha (Julien Moreau).
-- [ExifTool](https://exiftool.org/), de Phil Harvey, fait tout le travail de lecture et
-  d'écriture des métadonnées.
-- Le plugin est né dans
+- Development: Gotcha (Julien Moreau).
+- [ExifTool](https://exiftool.org/), by Phil Harvey, does all the work of reading and writing
+  the metadata.
+- The plug-in was born in
   [Gotcha26/PiwigoPublish-lrc-plugin](https://github.com/Gotcha26/PiwigoPublish-lrc-plugin),
-  d'où son historique a été extrait. Les références `Gotcha26/PiwigoPublish-lrc-plugin#NN` des
-  messages de commit renvoient à ce dépôt ; les issues HDR ont été transférées ici.
+  from which its history was extracted. The `Gotcha26/PiwigoPublish-lrc-plugin#NN` references
+  in commit messages point to that repository; the HDR issues were transferred here.
 
 ---
 
-## Licence
+## License
 
-GPL v3, voir [license.md](license.md).
+GPL v3, see [license.md](license.md).
 
 ---
 
-##### Liens rapides :
-| Ressource | Lien |
+##### Quick links:
+| Resource | Link |
 |---|---|
-| Projet | https://github.com/Gotcha26/lrc-hdr-bracketing |
-| Mode d'emploi | https://github.com/Gotcha26/lrc-hdr-bracketing/blob/main/docs/mode-emploi.md |
+| Project | https://github.com/Gotcha26/lrc-hdr-bracketing |
+| User guide (French) | https://github.com/Gotcha26/lrc-hdr-bracketing/blob/main/docs/mode-emploi.md |
 | Releases | https://github.com/Gotcha26/lrc-hdr-bracketing/releases |
 | ExifTool | https://exiftool.org/ |
-| Auteur | Gotcha (Julien Moreau) — https://julien-moreau.fr |
+| Author | Gotcha (Julien Moreau) — https://julien-moreau.fr |

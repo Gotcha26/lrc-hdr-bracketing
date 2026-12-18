@@ -486,6 +486,40 @@ local manualFound, manualLeft = Bracket.findSequences(manual)
 check("manual mode: stacked", centres(manualFound), "783_8450.CR2")
 check("manual mode: single shot not left over", manualLeft, 0)
 
+-- Caption summary: frame count, range, duration of the sequence of a merged HDR -------------
+local function summaryOf(seq)
+    local v = decide(seq)
+    return v.group and Bracket.summary(v.group, v.centre) or {}
+end
+-- round(x, 3): nearest third; round(x, 100): nearest hundredth (division keeps exact literals)
+local function round(x, perUnit) return x and math.floor(x * perUnit + 0.5) / perUnit end
+
+check("summary A: count", summaryOf(A).count, 7)
+check("summary A: amplitude", round(summaryOf(A).amplitude, 3), 3)
+check("summary A: symmetric", summaryOf(A).asymmetric, false)
+check("summary A: duration", round(summaryOf(A).duration, 100), 1.98)
+check("summary B: amplitude", round(summaryOf(B).amplitude, 3), 2)
+check("summary B: 1/13 s is not an asymmetry", summaryOf(B).asymmetric, false)
+check("summary D: shifted sequence", round(summaryOf(D).amplitude, 3), 2)
+check("summary long exposure: duration", round(summaryOf(longExposure).duration, 1), 101)
+check("summary already_correct carries the group",
+    #(decide(withDng(A, { shutter = 0.0015625, bias = 0, time = 37.84 })).group or {}), 7)
+
+local cappedVerdict = Bracket.decide(cappedDng(), cappedShoot(30), { fixDate = true })
+local cappedSummary = cappedVerdict.group and Bracket.summary(cappedVerdict.group, cappedVerdict.centre) or {}
+check("summary capped: intended amplitude", round(cappedSummary.amplitude, 3), 2)
+check("summary capped: asymmetric", cappedSummary.asymmetric, true)
+check("summary capped: duration", round(cappedSummary.duration, 100), 97.25)
+
+local noTime = copy(A)
+noTime.frames[3].time = nil
+check("summary: a missing time drops the duration",
+    Bracket.summary(noTime.frames, noTime.frames[1]).duration, nil)
+local noShutter = copy(A)
+noShutter.frames[5].shutter = nil
+check("summary: a missing shutter drops the amplitude",
+    Bracket.summary(noShutter.frames, noShutter.frames[1]).amplitude, nil)
+
 -- Names of merged HDR files, used to find them when nothing is selected.
 check("name: -HDR.dng", Bracket.isMergedHdrName("783_0412-HDR.dng"), true)
 check("name: case ignored", Bracket.isMergedHdrName("783_0412-hdr.DNG"), true)
