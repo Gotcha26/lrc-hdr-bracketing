@@ -533,6 +533,25 @@ check("anchor by name, other extension: found by name", renamedByName, true)
 -- Names unknown on some frames only: the fallback still holds when none of them is named.
 check("no names on the frames: fallback kept", (Bracket.findAnchor(stripNames(A).frames, A.dng)), 2)
 
+-- Five frames at 1 EV steps, then two brighter frames, without the camera frame count
+-- (issue #8, point 4). Symmetry around the median already refuses every pair except +3, +4,
+-- and that one is a regular 7-frame sequence in every EXIF field: a regular-step rule would
+-- not catch it. Only the camera frame count tells it apart.
+local function fivePlusTwo(extra)
+    local evs = { -2, -1, 0, 1, 2, extra[1], extra[2] }
+    local frames = {}
+    for i, ev in ipairs(evs) do
+        frames[i] = { id = i, time = i * 0.2, shutter = 0.01 * 2 ^ ev, aperture = 8, iso = 100,
+            bias = ev, autoBracket = true }
+    end
+    local dng = { isMergedHdr = true, shutter = frames[1].shutter, bias = -2, time = 2,
+        aperture = 8, iso = 100 }
+    return Bracket.decide(dng, frames, { fixDate = true }).status, #(Bracket.findSequences(frames))
+end
+check("five plus two at +2.5, +3: refused", (fivePlusTwo({ 2.5, 3 })), "skipped")
+check("five plus two at +4, +6: refused", (fivePlusTwo({ 4, 6 })), "skipped")
+check("five plus two at +4, +6: not stacked", select(2, fivePlusTwo({ 4, 6 })), 0)
+
 -- Names of merged HDR files, used to find them when nothing is selected.
 check("name: -HDR.dng", Bracket.isMergedHdrName("783_0412-HDR.dng"), true)
 check("name: case ignored", Bracket.isMergedHdrName("783_0412-hdr.DNG"), true)

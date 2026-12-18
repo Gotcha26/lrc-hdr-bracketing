@@ -283,13 +283,13 @@ fois au catalogue ne compte qu'une fois.
 
 | Raison affichée | Ce qu'il se passe | Que faire |
 | --- | --- | --- |
-| vues sources introuvables dans le catalogue | Aucune vue ne correspond au DNG. | Importer les vues sources, ou vérifier qu'elles n'ont pas été supprimées. |
+| vues sources introuvables dans le catalogue | Aucune vue ne correspond au DNG. Quand les vues voisines portent leur nom d'origine et qu'aucune n'est celle que le DNG désigne, le plugin ne cherche pas plus loin : une séquence identique prise juste avant ou après lui donnerait sinon sa date. | Importer les vues sources, ou vérifier qu'elles n'ont pas été supprimées. |
 | plusieurs séquences possibles | Le DNG pourrait venir de plus d'une séquence. | Aucun réglage n'y change rien : le plugin préfère s'abstenir. |
 | séquence incomplète (nombre de vues différent du réglage du boîtier) | Il manque des vues à la séquence. | Réimporter la vue manquante si elle existe encore. |
 | la vue médiane n'est pas la vue centrée selon le boîtier | Les données Canon contredisent le calcul. | Signaler le cas dans une issue, journal à l'appui. |
 | les EXIF du DNG ne correspondent pas à cette séquence | Le DNG ne porte ni l'exposition de la vue la plus sombre ni celle de la vue centrée. | Vérifier que ce DNG vient bien de cette séquence. |
 | Lightroom n'a pas enregistré les métadonnées dans le fichier à temps | L'étape 1 n'a pas abouti en 15 secondes. | Relancer la commande sur ce DNG. |
-| échec d'ExifTool : … | ExifTool a renvoyé une erreur, ou les valeurs relues ne sont pas celles attendues. | Lire le message et le [journal](#le-journal). |
+| échec d'ExifTool : … | ExifTool a renvoyé une erreur, ou les valeurs relues ne sont pas celles attendues. Si le fichier a tout de même été modifié, Lightroom en relit les métadonnées et le bilan l'indique entre parenthèses. | Lire le message et le [journal](#le-journal). Si le bilan dit que Lightroom n'a pas pu relire le fichier : **Métadonnées > Lire les métadonnées à partir du fichier** sur ce DNG. |
 
 ---
 
@@ -352,6 +352,7 @@ ont été trouvés (lignes `fix:`). C'est la pièce à joindre à une issue.
 | Message | Solution |
 | --- | --- |
 | ExifTool est introuvable. | Installer ExifTool, ou indiquer son chemin dans les [réglages](#réglages). Sous Windows, vérifier qu'il ne s'appelle plus `exiftool(-k).exe`. |
+| Le module ne peut pas écrire ses fichiers de travail dans le dossier temporaire… (« Dossier temp. inaccessible » dans les réglages) | ExifTool n'est pas en cause : le plugin n'a pas pu écrire dans le dossier temporaire de Lightroom. Une lettre accentuée dans ce chemin (nom d'utilisateur Windows) est la cause supposée, pas encore vérifiée. Signaler le cas dans une issue, avec le chemin affiché. |
 | Aucun DNG dans la sélection, et aucune fusion HDR (fichier terminé par -HDR.dng) dans les dossiers affichés. | Afficher le dossier des DNG fusionnés, ou les sélectionner s'ils ont été renommés. |
 | L'empilement ne fonctionne que dans le module Bibliothèque. | Passer dans la Bibliothèque. |
 | Les piles appartiennent à un dossier… | Afficher un ou plusieurs dossiers dans le panneau Dossiers, pas une collection. |
