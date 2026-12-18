@@ -24,7 +24,7 @@ local ROOT, SUB = "D:/photos", "D:/photos/sub"
 -- hidden: photos a Library filter hides (Lightroom cannot select them). exifBroken: ExifTool
 -- fails. keepOldTop: grouping photos of which one already tops a stack keeps that top.
 -- cancelAfter: the progress is cancelled once this many shortcuts were sent.
-local photos, records, selection, hidden, exifBroken, keepOldTop, cancelAfter
+local photos, records, selection, hidden, exifBroken, keepOldTop, cancelAfter, keysRefused
 
 local function leaf(path) return path:match("[^/\\]+$") end
 local function parent(path) return path:match("^(.*)[/\\][^/\\]+$") end
@@ -113,7 +113,7 @@ end
 
 local function reset()
     photos, records, selection, hidden = {}, {}, nil, {}
-    exifBroken, keepOldTop, cancelAfter = false, false, nil
+    exifBroken, keepOldTop, cancelAfter, keysRefused = false, false, nil, nil
 end
 reset()
 
@@ -220,6 +220,7 @@ package.loaded.ExifTool = {
 package.loaded.Keys = {
     isSupported = function() return true end,
     sendStack = function()
+        if keysRefused then return false, keysRefused end
         keysSent = keysSent + 1
         stack(selection)
         return true
@@ -411,6 +412,14 @@ _, _, _, problems = find()
 check("orphan merged HDR: reported by find", problems and #problems.orphans, 1)
 command({ "ok" })
 check("orphan merged HDR: in the report", says("match no sequence"), true)
+
+-- PowerShell restricted on Windows: said so, not "the keyboard focus".
+reset()
+regularSeries(0)
+keysRefused = "blocked"
+command({ "ok" })
+check("PowerShell restricted: said so", says("PowerShell is restricted"), true)
+check("PowerShell restricted: not the focus", says("keyboard focus"), false)
 
 -- Every text of the command has its French translation.
 local french = assert(io.open("hdrBracketing.lrplugin/TranslatedStrings_fr.txt", "rb")):read("*a")

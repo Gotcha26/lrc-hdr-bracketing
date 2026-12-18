@@ -84,6 +84,7 @@
 "$$$/HdrBracketing/Stack/Stopped=Arrêt à ^1 : la pile ne s'est pas formée. Lightroom a peut-être perdu le clavier. Vérifiez cette photo, puis relancez la commande."
 "$$$/HdrBracketing/Stack/NotSelected=Arrêt à ^1 : Lightroom n'a pas sélectionné toutes les photos de la séquence, aucun raccourci n'a été envoyé. Un filtre en masque peut-être, une pile est peut-être réduite (Photo > Empilement > Développer toutes les piles), ou les sous-dossiers sont masqués (Bibliothèque > Afficher les photos dans les sous-dossiers). Relancez ensuite la commande."
 "$$$/HdrBracketing/Stack/NotOnTop=Arrêt à ^1 : la pile s'est formée, mais ^2 n'est pas en haut. Sélectionnez-la, utilisez Photo > Empilement > Placer en haut de la pile, puis relancez la commande."
+"$$$/HdrBracketing/Stack/WinBlocked=Windows n'a pas laissé le module taper le raccourci d'empilement : PowerShell est restreint sur cet ordinateur. Empilez plutôt avec « Sélectionner la séquence de bracketing suivante » et le raccourci de Lightroom."
 "$$$/HdrBracketing/Stack/Cancelled=Annulé : les séquences restantes n'ont pas été empilées."
 "$$$/HdrBracketing/Stack/ExifFailed=ExifTool n'a pas pu lire les photos de ^1 : ^2"
 "$$$/HdrBracketing/Stack/Orphans=Fusions HDR rattachées à aucune séquence, laissées hors des piles : ^1 (noms dans HdrBracketing.log)."

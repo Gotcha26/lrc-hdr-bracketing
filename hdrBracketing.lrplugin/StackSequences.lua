@@ -71,7 +71,7 @@ local function stackAll(sequences, progress)
         local outcome = sent and waitForStack(sequence) or "none"
         if outcome ~= "stacked" then
             result.failure = { name = name, kind = (outcome == "top") and "top" or "stack", top = top,
-                refusal = (why == "automation" or why == "accessibility") and why or nil }
+                refusal = (why == "automation" or why == "accessibility" or why == "blocked") and why or nil }
             log:info(string.format("stack: stopped at %s (key sent: %s, outcome: %s, reason: %s, output: %s)",
                 name, tostring(sent), outcome, tostring(why), tostring(output)))
             break
@@ -95,6 +95,8 @@ local function addFailureLines(lines, result)
         lines[#lines + 1] = LOC "$$$/HdrBracketing/Stack/MacAutomation=macOS did not let Lightroom control System Events, so no shortcut was sent. Open System Settings > Privacy & Security > Automation, turn on System Events under Adobe Lightroom Classic, then run the command again."
     elseif failure.refusal == "accessibility" then
         lines[#lines + 1] = LOC "$$$/HdrBracketing/Stack/MacAccessibility=macOS did not let Lightroom type the stacking shortcut. Open System Settings > Privacy & Security > Accessibility, turn on Adobe Lightroom Classic (add it with + if it is not listed), then run the command again. If it still fails, restart Lightroom."
+    elseif failure.refusal == "blocked" then
+        lines[#lines + 1] = LOC "$$$/HdrBracketing/Stack/WinBlocked=Windows did not let the plug-in type the stacking shortcut: PowerShell is restricted on this computer. Stack with \"Select next bracket sequence\" and the Lightroom shortcut instead."
     elseif failure.kind == "selection" then
         lines[#lines + 1] = LOC("$$$/HdrBracketing/Stack/NotSelected=Stopped at ^1: Lightroom did not select all the photos of the sequence, so no shortcut was sent. A filter may hide some of them, a stack may be collapsed (Photo > Stacking > Expand All Stacks), or subfolders may be hidden (Library > Show Photos in Subfolders). Then run the command again.", failure.name)
     elseif failure.kind == "top" then

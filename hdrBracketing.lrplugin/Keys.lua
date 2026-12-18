@@ -18,17 +18,31 @@ local LrTasks = import "LrTasks"
 local Keys = {}
 
 -- Brings the Lightroom window to the front by process id, then types Ctrl+G.
--- Exit code 3 when the window could not be activated: the key is then not sent.
+-- Exit code 3 when the window could not be activated, 4 when PowerShell may not use COM or
+-- .NET (a computer locked down by its administrator): the key is then not sent.
 -- The key goes through .NET SendKeys: WScript.Shell.SendKeys is known to toggle Num Lock
 -- off and on around every call, which keyboard software reports to the user each time.
 local WINDOWS_STACK = 'powershell -NoProfile -WindowStyle Hidden -Command "'
-    .. "$w = New-Object -ComObject WScript.Shell; "
+    .. "try { $w = New-Object -ComObject WScript.Shell; "
+    .. "Add-Type -AssemblyName System.Windows.Forms } catch { exit 4 }; "
     .. "$p = (Get-Process Lightroom | Select-Object -First 1).Id; "
     .. "if (-not $w.AppActivate($p)) { exit 3 }; "
     .. "Start-Sleep -Milliseconds 300; "
-    .. "Add-Type -AssemblyName System.Windows.Forms; "
     .. "[System.Windows.Forms.SendKeys]::SendWait('^g'); exit 0"
     .. '"'
+
+-- Exit code of the Windows command -> nil when the key was sent, else "blocked" (PowerShell
+-- restricted) or "failed".
+function Keys.windowsReason(exitCode)
+    if exitCode == 0 then return nil end
+    if exitCode == 4 then return "blocked" end
+    return "failed"
+end
+
+-- A path for the macOS shell, in single quotes: nothing in it is expanded.
+function Keys.shellQuote(text)
+    return "'" .. tostring(text):gsub("'", "'\\''") .. "'"
+end
 
 -- Apple event error numbers that mean "the user has not allowed it".
 local AUTOMATION_DENIED = {
@@ -79,7 +93,8 @@ local function sendMac()
     local script = LrPathUtils.child(_PLUGIN.path, "StackShortcut.applescript")
     local outPath = LrPathUtils.child(LrPathUtils.getStandardFilePath("temp"),
         string.format("hdrbracketing-keys-%d.out", os.time()))
-    LrTasks.execute(string.format('/usr/bin/osascript "%s" > "%s" 2>&1', script, outPath))
+    LrTasks.execute(string.format("/usr/bin/osascript %s > %s 2>&1",
+        Keys.shellQuote(script), Keys.shellQuote(outPath)))
     local output = ""
     local f = io.open(outPath, "rb")
     if f then
@@ -93,11 +108,13 @@ end
 
 -- Must be called from an async task.
 -- Returns true when the shortcut was sent, else false, a reason ("unsupported", "failed",
--- "automation", "accessibility", "no_lightroom") and, on macOS, the raw osascript output.
+-- "blocked", "automation", "accessibility", "no_lightroom") and, on macOS, the raw osascript
+-- output.
 function Keys.sendStack()
     if WIN_ENV then
-        if LrTasks.execute(WINDOWS_STACK) == 0 then return true end
-        return false, "failed"
+        local reason = Keys.windowsReason(LrTasks.execute(WINDOWS_STACK))
+        if not reason then return true end
+        return false, reason
     end
     if MAC_ENV then
         return sendMac()
