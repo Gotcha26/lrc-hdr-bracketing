@@ -47,17 +47,31 @@ local function sortedByTime(frames)
     return out
 end
 
+-- File name without its extension, lower case: a frame converted to DNG at import keeps the
+-- name of its raw file, not its extension.
+local function baseName(name)
+    return (name:lower():gsub("%.[^.]*$", ""))
+end
+
 -- Index of the frame the DNG points at. Returns index, nil, byName - or nil, reason.
 -- By name, the frame is the darkest one (Lightroom keeps its original file name).
 -- Without a usable name, it is the single frame carrying the DNG exposure: the darkest
 -- one for an untouched DNG, the centre one for a DNG that was already corrected.
+-- When the frames do carry names and none is the one the DNG keeps, its sources are not
+-- among them: falling back on the exposure would pick an identical neighbouring sequence.
 function Bracket.findAnchor(frames, dng)
     if dng.preservedName and dng.preservedName ~= "" then
-        local wanted = dng.preservedName:lower()
+        local wanted, named = baseName(dng.preservedName), false
         for i, f in ipairs(frames) do
-            if f.originalName and f.originalName:lower() == wanted then
-                return i, nil, true
+            if f.originalName and f.originalName ~= "" then
+                named = true
+                if baseName(f.originalName) == wanted then
+                    return i, nil, true
+                end
             end
+        end
+        if named then
+            return nil, "no_sources"
         end
     end
     local found

@@ -158,9 +158,12 @@ end
 local function refreshStatus(propertyTable, prefs)
     propertyTable.exiftoolStatus = LOC "$$$/HdrBracketing/Settings/Checking=Checking..."
     LrTasks.startAsyncTask(function()
-        local exe = ExifTool.locate(prefs.exiftoolPath)
+        local exe, tempProblem = ExifTool.locate(prefs.exiftoolPath)
         if exe then
             propertyTable.exiftoolStatus = LOC("$$$/HdrBracketing/Settings/Found=ExifTool found: ^1", exe)
+        elseif tempProblem then
+            -- Short: the status field is 28 characters wide. The commands give the full message.
+            propertyTable.exiftoolStatus = LOC "$$$/HdrBracketing/Settings/TempNotWritable=Temp folder not writable"
         else
             propertyTable.exiftoolStatus = LOC "$$$/HdrBracketing/Settings/NotFound=ExifTool not found"
         end

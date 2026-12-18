@@ -363,6 +363,13 @@ est retenue. Une séquence incomplète n'est jamais empilée. Simulé sur deux d
 Un DNG est laissé tel quel, avec la raison dans le bilan, quand ses vues sources sont
 introuvables, quand la séquence est incomplète ou quand plusieurs séquences sont possibles.
 
+Limite connue, sans le nombre de vues du boîtier : cinq vues à 1 IL d'écart (−2 à +2) suivies,
+dans la même rafale et aux mêmes réglages, de deux vues à +3 et +4 forment exactement une
+séquence de sept vues régulière. Aucun champ EXIF standard ne les distingue, et exiger un pas
+régulier n'y change rien. Toute autre paire de vues plus claires rompt la symétrie autour de la
+médiane et la série est refusée (vérifié par les tests). Seul le nombre de vues donné par le
+boîtier lève l'ambiguïté : voir l'issue sur les autres boîtiers.
+
 ## Sources
 
 - [Adobe : fusion HDR](https://helpx.adobe.com/lightroom-classic/help/hdr-photo-merge.html)

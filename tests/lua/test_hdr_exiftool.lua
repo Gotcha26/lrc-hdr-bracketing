@@ -2,7 +2,8 @@
     Tests for the pure parts of ExifTool.lua, HDR Bracketing plugin (issue #30).
     Run from the repository root:
         luajit tests/lua/test_hdr_exiftool.lua
-    Lightroom's import is stubbed; locate() and run() are not exercised here.
+    Lightroom's import is stubbed; locate() and run() are only exercised for an unwritable
+    temporary folder.
 ]]
 
 import = function() return {} end
@@ -95,6 +96,41 @@ check("write and check: summary line ignored", count, 1)
 -- The Windows download is named "exiftool(-k).exe": it waits for a key press and would hang Lightroom.
 check("blocking build", ExifTool.isBlockingBuild("C:\\Tools\\exiftool(-k).exe"), true)
 check("regular build", ExifTool.isBlockingBuild("C:\\Tools\\exiftool.exe"), false)
+
+-- A temporary folder where the argument file cannot be written is not "ExifTool not found"
+-- (issue #8, point 3: an accent in a Windows user name may break io.open).
+local unwritable = "Z:/no/such/folder/Téléchargé"
+local stubbed = {
+    LrPathUtils = {
+        getStandardFilePath = function() return unwritable end,
+        child = function(dir, name) return dir .. "/" .. name end,
+    },
+    LrFileUtils = { exists = function() return false end, delete = function() end },
+    LrTasks = { execute = function() error("ExifTool must not be started") end },
+}
+_G.import = function(name) return stubbed[name] or {} end
+local LiveExifTool = dofile("hdrBracketing.lrplugin/ExifTool.lua")
+local exe, tempProblem = LiveExifTool.locate("")
+check("unwritable temp: no ExifTool path", exe, nil)
+check("unwritable temp: the folder is named", tempProblem, unwritable)
+_G.LOC = function(text, ...)
+    local args = { ... }
+    local default = text:match("=(.*)$") or text
+    return (default:gsub("%^(%d)", function(n) return tostring(args[tonumber(n)]) end))
+end
+check("unwritable temp: message names the folder",
+    LiveExifTool.missingMessage(tempProblem):find(unwritable, 1, true) ~= nil, true)
+check("not found: usual message",
+    LiveExifTool.missingMessage(nil):find("not found", 1, true) ~= nil, true)
+
+-- Every text of ExifTool.lua, of the EXIF fix and of the settings has its French translation.
+local french = assert(io.open("hdrBracketing.lrplugin/TranslatedStrings_fr.txt", "rb")):read("*a")
+for _, file in ipairs({ "ExifTool.lua", "FixHdrExif.lua", "PluginInfoProvider.lua" }) do
+    local source = assert(io.open("hdrBracketing.lrplugin/" .. file, "rb")):read("*a")
+    for key in source:gmatch("(%$%$%$/[%w/]+)=") do
+        check("french " .. key, french:find('"' .. key .. "=", 1, true) ~= nil, true)
+    end
+end
 
 print(string.format("%d/%d passed", total - failures, total))
 if failures > 0 then os.exit(1) end
