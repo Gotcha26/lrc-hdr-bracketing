@@ -129,7 +129,7 @@ bilan l'indique, et le plugin ne propose alors pas d'empiler les séries laissé
 | **Vues bracketées laissées telles quelles : N** | Vues bracketées qui n'ont pas trouvé place dans une séquence certaine, ou qui sont déjà empilées avec des photos étrangères à leur séquence. Le bilan les regroupe par série, avec [sa raison](#pourquoi-une-série-est-laissée-de-côté) ; au-delà de 12 séries, la suite est dans le [journal](#le-journal). |
 | **Arrêt à *fichier* : la pile ne s'est pas formée** | Le plugin s'arrête à la première pile manquée, pour ne pas répéter une frappe égarée. Vérifier cette photo, puis relancer : les séquences déjà empilées sont ignorées. |
 | **Arrêt à *fichier* : Lightroom n'a pas sélectionné toutes les photos de la séquence** | Aucun raccourci n'a été envoyé. Retirer le filtre, développer les piles (Photo > Empilement > Développer toutes les piles) ou afficher les sous-dossiers (Bibliothèque > Afficher les photos dans les sous-dossiers), puis relancer. |
-| **Arrêt à *fichier* : la pile s'est formée, mais *photo* n'est pas en haut** | Lightroom a gardé le haut d'une pile existante, par exemple en y ajoutant un DNG fusionné. Sélectionner la photo citée, Photo > Empilement > Placer en haut de la pile, puis relancer. |
+| **Arrêt à *fichier* : la pile s'est formée, mais *photo* n'est pas en haut** | Lightroom a gardé le haut d'une pile existante, par exemple en y ajoutant un DNG fusionné. Sélectionner la photo citée, Photo > Empilement > Déplacer en haut de la pile, puis relancer. |
 | **Annulé** | La barre de progression a été annulée : les séquences restantes n'ont pas été empilées. |
 | **ExifTool n'a pas pu lire les photos de *dossier*** | Ce dossier n'a pas été examiné. Lire le message, puis vérifier ExifTool dans les [réglages](#réglages). |
 | **Fusions HDR rattachées à aucune séquence : N** | DNG fusionnés non empilés dont les vues sources sont introuvables ou ambiguës. Leurs noms sont dans le [journal](#le-journal). |
@@ -151,7 +151,7 @@ rencontrée. Des vues séparées de plus d'une minute forment des séries distin
 | la vue centrale n'est pas à 0 EV | L'exposition médiane n'est pas celle que le boîtier donne pour centrale. |
 | ordre de prise de vue inconnu | Ni −,0,+, ni +,0,−, ni la vue centrale d'abord. |
 | déjà empilée avec d'autres photos | Cette pile est la vôtre. Les copies virtuelles des vues, que Lightroom empile avec leur original, ne comptent pas comme d'autres photos. |
-| empilée, mais *photo* n'est pas en haut de la pile | La séquence forme bien une pile, mais pas avec la vue centrée (ou le DNG fusionné) en haut. Grouper à nouveau n'y changerait rien : sélectionner la photo citée, puis Photo > Empilement > Placer en haut de la pile. |
+| empilée, mais *photo* n'est pas en haut de la pile | La séquence forme bien une pile, mais pas avec la vue centrée (ou le DNG fusionné) en haut. Grouper à nouveau n'y changerait rien : sélectionner la photo citée, puis Photo > Empilement > Déplacer en haut de la pile. |
 | pas de séquence complète et certaine | Aucune des causes ci-dessus n'a été identifiée. |
 
 ##### Empiler quand même
@@ -381,6 +381,6 @@ ont été trouvés (lignes `fix:`). C'est la pièce à joindre à une issue.
 | Cette version de Lightroom ne permet pas à un module d'enregistrer ni de relire les métadonnées… | La correction s'appuie sur deux fonctions de Lightroom vérifiées sur Lightroom Classic 16. Rien n'a été modifié. |
 | Arrêt à … : la pile ne s'est pas formée. | Lightroom a sans doute perdu le clavier (une autre fenêtre est passée devant). Vérifier la photo citée, puis relancer. |
 | Arrêt à … : Lightroom n'a pas sélectionné toutes les photos de la séquence… | Retirer le filtre de la Bibliothèque, développer les piles ou afficher les sous-dossiers, puis relancer. Aucun raccourci n'a été envoyé. |
-| Arrêt à … : la pile s'est formée, mais … n'est pas en haut. | Sélectionner la photo citée, Photo > Empilement > Placer en haut de la pile, puis relancer. |
+| Arrêt à … : la pile s'est formée, mais … n'est pas en haut. | Sélectionner la photo citée, Photo > Empilement > Déplacer en haut de la pile, puis relancer. |
 | Windows n'a pas laissé le module taper le raccourci d'empilement : PowerShell est restreint… | Le poste est verrouillé par son administrateur. Empiler avec « Sélectionner la séquence de bracketing suivante » et Ctrl+G. |
 | ExifTool n'a pas pu lire les photos de … | Le dossier cité n'a pas été examiné. Vérifier ExifTool dans les [réglages](#réglages) et lire le [journal](#le-journal). |
