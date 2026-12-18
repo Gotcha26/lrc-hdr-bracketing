@@ -46,7 +46,7 @@ pas besoin de `LOC`. `FixHdrExif.lua` assemble le tout et écrit la légende par
 
 ---
 
-### Tâche 1 : résumé d'une séquence dans `Bracket.lua`
+### Task 1: résumé d'une séquence dans `Bracket.lua`
 
 **Fichiers :**
 - Modifier : `hdrBracketing.lrplugin/Bracket.lua` (`Bracket.decide`, plus une nouvelle fonction)
@@ -128,7 +128,7 @@ git commit -m "feat: summarise a bracket sequence: frames, range, duration"
 
 ---
 
-### Tâche 2 : module `Caption.lua` (mise en phrase et fusion)
+### Task 2: module `Caption.lua` (mise en phrase et fusion)
 
 **Fichiers :**
 - Créer : `hdrBracketing.lrplugin/Caption.lua`
@@ -217,7 +217,7 @@ git commit -m "feat: word the HDR caption and merge it with the user's own"
 
 ---
 
-### Tâche 3 : écriture de la légende dans la correction EXIF, textes et documentation
+### Task 3: écriture de la légende dans la correction EXIF, textes et documentation
 
 **Fichiers :**
 - Modifier : `hdrBracketing.lrplugin/FixHdrExif.lua` (`processDng`, `report`, boucle principale)
