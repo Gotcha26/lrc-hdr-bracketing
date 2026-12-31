@@ -198,6 +198,7 @@ lrc-hdr-bracketing/
 │   ├── FixHdrExif.lua             "Fix EXIF of merged HDR photos" command
 │   ├── Bracket.lua                sequence splitting and centre frame choice
 │   ├── Caption.lua                caption sentence of an HDR (frames, range, duration)
+│   ├── LogFile.lua                location of the log file
 │   ├── Sequences.lua              search for sequences to stack in the folders
 │   ├── ExifTool.lua               calls to ExifTool
 │   ├── Keys.lua                   sending the stack shortcut (Windows, macOS)
