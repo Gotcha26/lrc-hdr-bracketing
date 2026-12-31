@@ -294,7 +294,9 @@ fois au catalogue ne compte qu'une fois.
 
 Parmi ces candidates, la vue la plus sombre est reconnue au nom d'origine que le DNG conserve.
 Il arrive que Lightroom y écrive le nom du HDR lui-même : le plugin l'ignore alors et la
-reconnaît à son exposition et à son heure.
+reconnaît à son exposition et à son heure. Le nom du fichier désigne alors la séquence : pour
+`Pont-HDR.dng`, seule la séquence qui contient la vue `Pont` est acceptée. Si aucune vue ne porte
+plus ce nom (fichiers renommés), l'exposition et l'heure décident seules.
 
 ##### Bilan
 

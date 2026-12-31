@@ -12,7 +12,8 @@
 
     frame = { id, time, shutter, aperture, iso, bias, autoBracket,
               originalName, aebValue, aebShotCount }   -- the last three may be nil
-    dng   = { isMergedHdr, preservedName, shutter, bias, time, aperture, iso }
+    dng   = { isMergedHdr, preservedName, fileName, shutter, bias, time, aperture, iso }
+    frame.path, when given, is the file of the frame as it is named today
 ]]
 
 local Bracket = {}
@@ -61,6 +62,58 @@ local function baseName(name)
     return (name:lower():gsub("%.[^.]*$", ""))
 end
 
+-- The sequence around an exposure anchor: as its darkest frame, else as its centre frame (an
+-- already corrected DNG carries the centre exposure). Returns the frames, or nil, reason.
+local function groupByExposure(frames, index)
+    local group, reason = Bracket.findGroup(frames, index, "darkest")
+    if group then return group end
+    local centred = Bracket.findGroup(frames, index, "centre")
+    return centred, not centred and reason or nil
+end
+
+-- "<name>-HDR.dng" comes from the sequence holding the file "<name>": any frame of it, so the
+-- name tells the sequence, never the place of the frame in it. nil when no frame has that name
+-- (renamed since the merge).
+local function hintedFrame(frames, dng)
+    local name = dng.fileName and dng.fileName:lower()
+    local wanted = name and (name:match("^(.*)%-hdr%.dng$") or name:match("^(.*)%-hdr%-%d+%.dng$"))
+    if not wanted then return nil end
+    for _, f in ipairs(frames) do
+        if f.path and baseName(f.path:match("[^/\\]*$")) == wanted then
+            return f
+        end
+    end
+    return nil
+end
+
+local function contains(group, frame)
+    for _, f in ipairs(group) do
+        if f == frame then return true end
+    end
+    return false
+end
+
+-- Among the frames carrying the DNG exposure, keeps the one whose sequence holds the hinted
+-- frame. A sequence that does not hold it is refused, even when it is the only one.
+local function anchorByHint(frames, candidates, hint)
+    local found, failure
+    for _, i in ipairs(candidates) do
+        local group, reason = groupByExposure(frames, i)
+        if not group then
+            failure = failure or reason
+        elseif contains(group, hint) then
+            if found then
+                return nil, "ambiguous"
+            end
+            found = i
+        end
+    end
+    if found then
+        return found, nil, false
+    end
+    return nil, failure or "darkest_mismatch"
+end
+
 -- Index of the frame the DNG points at. Returns index, nil, byName - or nil, reason.
 -- By name, the frame is the darkest one (Lightroom keeps its original file name).
 -- Without a usable name, it is the single frame carrying the DNG exposure: the darkest
@@ -84,22 +137,26 @@ function Bracket.findAnchor(frames, dng)
             return nil, "no_sources"
         end
     end
-    local found
+    local candidates = {}
     for i, f in ipairs(frames) do
         if f.shutter and dng.shutter and f.time and dng.time
             and sameSettings(f, dng)
             and sameExposure(f.shutter, dng.shutter)
             and math.abs(f.time - dng.time) <= ANCHOR_WINDOW_SECONDS then
-            if found then
-                return nil, "ambiguous"
-            end
-            found = i
+            candidates[#candidates + 1] = i
         end
     end
-    if found then
-        return found, nil, false
+    if #candidates == 0 then
+        return nil, "no_sources"
     end
-    return nil, "no_sources"
+    local hint = hintedFrame(frames, dng)
+    if hint then
+        return anchorByHint(frames, candidates, hint)
+    end
+    if #candidates > 1 then
+        return nil, "ambiguous"
+    end
+    return candidates[1], nil, false
 end
 
 local function usable(f, reference)

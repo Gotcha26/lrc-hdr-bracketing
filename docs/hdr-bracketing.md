@@ -111,6 +111,8 @@ Conséquences :
   (`…-HDR.dng`) dans `PreservedFileName`. Sur 253 HDR examinés, c'est le seul, et le seul dont
   la vue source a un XMP sans ce champ. La cause n'est pas établie (le XMP ou la version). Un
   tel nom ne désigne aucune source : il est ignoré au profit de l'exposition et de l'heure.
+- Le nom du fichier DNG sert alors d'indice pour la séquence, pas pour la place de la vue : sur
+  253 HDR, 250 ont dans leur dossier une vue `<nom>` prise à moins de 60 s du `<nom>-HDR.dng`.
 - Le panneau Métadonnées de Lightroom affiche exactement les valeurs du fichier (vitesse,
   correction d'exposition, date d'origine), constaté sur une capture d'écran.
 

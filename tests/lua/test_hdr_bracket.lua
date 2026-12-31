@@ -546,6 +546,42 @@ for _, own in ipairs({ "20130303_173345-HDR.dng", "20130303_173345-HDR-2.dng" })
     check("own name " .. own .. ": fixed", decide(selfNamed).status, "fix")
 end
 
+-- No usable preserved name: "<name>-HDR.dng" still tells which sequence the DNG comes from, the
+-- one holding the file "<name>" (any frame of it, not only the darkest or the centre one).
+local function onDisk(seq, dt, prefix)
+    local s = shifted(seq, dt, "783_")
+    for i, f in ipairs(s.frames) do f.path = string.format("E:\\Lavoir\\%s-%d.CR2", prefix, i) end
+    return s
+end
+local first, second = onDisk(A, 0, "one"), onDisk(A, 30, "two")
+local function twins(fileName, fields)
+    local s = concat(first, second)
+    s.dng.preservedName, s.dng.fileName = fileName, fileName
+    for k, v in pairs(fields or {}) do s.dng[k] = v end
+    return s
+end
+local function groupPath(verdict)
+    return verdict.centre and verdict.centre.path or ("skipped: " .. tostring(verdict.reason))
+end
+check("twins without a hint", decide(twins("other-HDR.dng")).reason, "ambiguous")
+check("twins, hint in the first", groupPath(decide(twins("one-1-HDR.dng"))), "E:\\Lavoir\\one-1.CR2")
+check("twins, hint in the second", groupPath(decide(twins("two-5-HDR.dng"))), "E:\\Lavoir\\two-1.CR2")
+check("hint: merged again, other case", groupPath(decide(twins("TWO-5-hdr-2.DNG"))), "E:\\Lavoir\\two-1.CR2")
+check("hint on an already corrected DNG",
+    decide(twins("two-5-HDR.dng", { shutter = 0.0015625, bias = 0, time = 67.84 })).status, "already_correct")
+-- The hinted sequence lost its darkest frame: the twin must not lend its values.
+local broken = twins("one-1-HDR.dng")
+table.remove(broken.frames, 2)
+check("hinted sequence incomplete: twin refused", decide(broken).reason, "darkest_mismatch")
+-- No file of that name (renamed since the merge): exposure and time alone, as before.
+local renamed = onDisk(A, 0, "one")
+renamed.dng.preservedName, renamed.dng.fileName = "gone-HDR.dng", "gone-HDR.dng"
+check("hint without a file: exposure as before", decide(renamed).status, "fix")
+-- A real preserved name is stronger than the file name of the DNG.
+local named = concat(first, onDisk(shifted(A, 30, "784_"), 0, "two"))
+named.dng.fileName = "two-1-HDR.dng"
+check("preserved name wins over the file name", groupPath(decide(named)), "E:\\Lavoir\\one-1.CR2")
+
 -- Five frames at 1 EV steps, then two brighter frames, without the camera frame count
 -- (issue #8, point 4). Symmetry around the median already refuses every pair except +3, +4,
 -- and that one is a regular 7-frame sequence in every EXIF field: a regular-step rule would

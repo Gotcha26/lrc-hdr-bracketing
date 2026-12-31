@@ -389,6 +389,7 @@ local function processDng(catalog, exe, fixDate, dng, cache)
         end
     end
 
+    dngRecord.fileName = LrPathUtils.leafName(dng.path)
     local verdict = Bracket.decide(dngRecord, frames, { fixDate = fixDate })
     log:info(string.format("%s: dngTime=%s, %d candidate(s), %d frame(s), preserved=%s, shutter=%s -> %s %s",
         LrPathUtils.leafName(dng.path), tostring(dngTime), #candidates, #frames,
