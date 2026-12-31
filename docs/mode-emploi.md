@@ -343,6 +343,8 @@ Fichier > Gestionnaire de modules externes > HDR Bracketing, section **Réglages
   introuvable » ; **Vérifier** refait le test.
 - **Corriger aussi la date de prise de vue** : coché par défaut. Décoché, la correction ne
   touche qu'à la vitesse et à la correction d'exposition.
+- **Afficher le fichier journal** : montre [`HdrBracketing.log`](#le-journal) dans
+  l'Explorateur ou le Finder. Tant que rien n'y a été écrit, c'est son dossier qui s'ouvre.
 
 Sous Windows, le fichier téléchargé s'appelle `exiftool(-k).exe` : il faut le renommer en
 `exiftool.exe`. La version `(-k)` attend l'appui d'une touche avant de se fermer, et le plugin
@@ -352,7 +354,8 @@ la refuse pour ne pas bloquer Lightroom.
 
 ## Le journal
 
-Le plugin écrit `HdrBracketing.log` dans le dossier des journaux de Lightroom :
+Le plugin écrit `HdrBracketing.log` dans le dossier des journaux de Lightroom. Le bouton
+**Afficher le fichier journal** des [réglages](#réglages) y mène directement.
 
 - Windows : `%USERPROFILE%\AppData\Local\Adobe\Lightroom\Logs\LrClassicLogs\` (Lightroom
   Classic 14 et suivants) ou `%USERPROFILE%\Documents\LrClassicLogs\` (versions antérieures) ;

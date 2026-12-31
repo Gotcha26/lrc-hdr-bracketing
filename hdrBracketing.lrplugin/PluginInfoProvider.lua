@@ -14,10 +14,12 @@ local LrFileUtils = import "LrFileUtils"
 local LrHttp = import "LrHttp"
 local LrPathUtils = import "LrPathUtils"
 local LrPrefs = import "LrPrefs"
+local LrShell = import "LrShell"
 local LrTasks = import "LrTasks"
 local LrView = import "LrView"
 
 local ExifTool = require "ExifTool"
+local LogFile = require "LogFile"
 
 local PROJECT_URL = "https://github.com/Gotcha26/lrc-hdr-bracketing"
 local GUIDE_URL = PROJECT_URL .. "/blob/main/docs/mode-emploi.md"
@@ -170,6 +172,24 @@ local function refreshStatus(propertyTable, prefs)
     end)
 end
 
+-- Shows the log file in Explorer or the Finder.
+local function showLog()
+    local system = {
+        home = LrPathUtils.getStandardFilePath("home"),
+        documents = LrPathUtils.getStandardFilePath("documents"),
+        isWindows = WIN_ENV,
+        join = LrPathUtils.child,
+        exists = LrFileUtils.exists,
+    }
+    local path = LogFile.find(system)
+    if path then
+        LrShell.revealInShell(path)
+    else
+        LrDialogs.message(LOC "$$$/HdrBracketing/Settings/NoLog=No Lightroom log folder found",
+            table.concat(LogFile.folders(system), "\n"), "info")
+    end
+end
+
 local function sectionsForTopOfDialog(f, propertyTable)
     local prefs = LrPrefs.prefsForPlugin()
     if prefs.exiftoolPath == nil then prefs.exiftoolPath = "" end
@@ -236,6 +256,17 @@ local function sectionsForTopOfDialog(f, propertyTable)
                 f:checkbox {
                     title = LOC "$$$/HdrBracketing/Settings/FixDate=Also fix the capture date",
                     value = bind "fixDate",
+                },
+            },
+            f:row {
+                f:static_text {
+                    title = LOC "$$$/HdrBracketing/Settings/Log=Log file:",
+                    alignment = "right",
+                    width = LrView.share "hdrBracketingLabel",
+                },
+                f:push_button {
+                    title = LOC "$$$/HdrBracketing/Settings/ShowLog=Show log file",
+                    action = showLog,
                 },
             },
         },

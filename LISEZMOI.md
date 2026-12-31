@@ -205,6 +205,7 @@ lrc-hdr-bracketing/
 │   ├── FixHdrExif.lua             commande « Corriger les EXIF des HDR »
 │   ├── Bracket.lua                découpage des séquences et choix de la vue centrée
 │   ├── Caption.lua                phrase de légende d'un HDR (vues, amplitude, durée)
+│   ├── LogFile.lua                emplacement du fichier journal
 │   ├── Sequences.lua              recherche des séquences à empiler dans les dossiers
 │   ├── ExifTool.lua               appels à ExifTool
 │   ├── Keys.lua                   envoi du raccourci d'empilement (Windows, macOS)
