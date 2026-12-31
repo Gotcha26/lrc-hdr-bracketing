@@ -64,11 +64,13 @@ end
 -- Index of the frame the DNG points at. Returns index, nil, byName - or nil, reason.
 -- By name, the frame is the darkest one (Lightroom keeps its original file name).
 -- Without a usable name, it is the single frame carrying the DNG exposure: the darkest
--- one for an untouched DNG, the centre one for a DNG that was already corrected.
+-- one for an untouched DNG, the centre one for a DNG that was already corrected. The name of
+-- a merged HDR is not usable: Lightroom sometimes keeps the DNG's own name there.
 -- When the frames do carry names and none is the one the DNG keeps, its sources are not
 -- among them: falling back on the exposure would pick an identical neighbouring sequence.
 function Bracket.findAnchor(frames, dng)
-    if dng.preservedName and dng.preservedName ~= "" then
+    if dng.preservedName and dng.preservedName ~= ""
+        and not Bracket.isMergedHdrName(dng.preservedName) then
         local wanted, named = baseName(dng.preservedName), false
         for i, f in ipairs(frames) do
             if f.originalName and f.originalName ~= "" then

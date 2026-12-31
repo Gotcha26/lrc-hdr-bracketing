@@ -534,6 +534,18 @@ check("anchor by name, other extension: found by name", renamedByName, true)
 -- Names unknown on some frames only: the fallback still holds when none of them is named.
 check("no names on the frames: fallback kept", (Bracket.findAnchor(stripNames(A).frames, A.dng)), 2)
 
+-- Lightroom may keep the name of the HDR itself instead of the one of the darkest frame (seen
+-- with 16.1, source sidecar without PreservedFileName): it names no source, so it is ignored.
+for _, own in ipairs({ "20130303_173345-HDR.dng", "20130303_173345-HDR-2.dng" }) do
+    local selfNamed = copy(A)
+    selfNamed.dng.preservedName = own
+    local index, reason, byName = Bracket.findAnchor(selfNamed.frames, selfNamed.dng)
+    check("own name " .. own .. ": anchor by exposure", index, 2)
+    check("own name " .. own .. ": no reason", reason, nil)
+    check("own name " .. own .. ": not found by name", byName, false)
+    check("own name " .. own .. ": fixed", decide(selfNamed).status, "fix")
+end
+
 -- Five frames at 1 EV steps, then two brighter frames, without the camera frame count
 -- (issue #8, point 4). Symmetry around the median already refuses every pair except +3, +4,
 -- and that one is a regular 7-frame sequence in every EXIF field: a regular-step rule would

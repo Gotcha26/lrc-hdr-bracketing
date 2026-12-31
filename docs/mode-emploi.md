@@ -292,6 +292,10 @@ au lendemain de sa date de prise de vue, piles repliées comprises. Seuls les fi
 DNG non fusionnés) pris à moins de deux minutes du DNG sont candidats. Une vue présente deux
 fois au catalogue ne compte qu'une fois.
 
+Parmi ces candidates, la vue la plus sombre est reconnue au nom d'origine que le DNG conserve.
+Il arrive que Lightroom y écrive le nom du HDR lui-même : le plugin l'ignore alors et la
+reconnaît à son exposition et à son heure.
+
 ##### Bilan
 
 | Ligne | Sens |
